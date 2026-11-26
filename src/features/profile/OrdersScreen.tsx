@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -15,21 +15,61 @@ import {
 } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { getOrders, type AccountOrder } from '@services/account.service';
 
 import { type OrderPayload, type OrderStatus } from './profile.placeholder';
+
+/** The API's order in the shape this screen already renders. */
+function toRow(o: AccountOrder): OrderPayload {
+  return {
+    id: o.id,
+    orderType: o.orderType,
+    serviceTitle: o.serviceTitle,
+    date: new Date(o.date).toLocaleDateString('en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    }),
+    amount: o.amount,
+    status: o.status,
+    lawyerName: o.lawyerName,
+    paymentMethod: o.paymentMethod,
+  };
+}
 
 export function OrdersScreen() {
   const router = useRouter();
   const goBack = useGoBack();
-  const [orders] = useState<OrderPayload[]>([]);
+  const [orders, setOrders] = useState<OrderPayload[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<'All' | OrderStatus>('All');
   const [selectedOrder, setSelectedOrder] = useState<OrderPayload | null>(null);
   const [toastNotice, setToastNotice] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // Documents, consultations and top-ups, merged by the server and already
+  // newest first. Bumping the token re-runs this, so load and refresh are one
+  // code path and the work stays inline — setState from a callback an effect
+  // invokes is flagged as a cascading render.
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = (await getOrders()).map(toRow);
+        if (!cancelled) setOrders(rows);
+      } catch {
+        // The empty state is the honest answer; a toast over an empty list is not.
+      } finally {
+        if (!cancelled) setRefreshing(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+    setReloadToken((n) => n + 1);
   };
 
   const filteredOrders = orders.filter((o) => {

@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -17,12 +17,26 @@ import {
 } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import {
+  getTickets, openTicket, replyToTicket, type SupportTicket,
+} from '@services/account.service';
 
 import {
   type SupportTicketPayload,
   type TicketCategory,
   type TicketStatus,
 } from './profile.placeholder';
+
+/** The API's ticket, with its timestamps rendered for display. */
+function toRow(t: SupportTicket) {
+  const when = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return {
+    ...t,
+    date: when(t.date),
+    messages: t.messages.map((m) => ({ ...m, time: when(m.time) })),
+  };
+}
 
 const TICKET_CATEGORIES: TicketCategory[] = [
   'Payments',
@@ -49,6 +63,27 @@ export function SupportScreen() {
   const [replyText, setReplyText] = useState('');
 
   const [toastNotice, setToastNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Bumping the token re-runs the effect; the work stays inline because
+  // setState from a callback an effect invokes is a cascading render.
+  const [reloadToken, setReloadToken] = useState(0);
+  const reloadTickets = useCallback(() => setReloadToken((n) => n + 1), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = (await getTickets()).map(toRow) as SupportTicketPayload[];
+        if (!cancelled) setTickets(rows);
+      } catch {
+        // Leaves the list as it is. An empty list is the honest default.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
 
   const filteredTickets = tickets.filter((t) => {
     if (ticketFilter === 'All') return true;
@@ -83,55 +118,61 @@ export function SupportScreen() {
     }
   };
 
-  const handleCreateTicket = () => {
+  const handleCreateTicket = async () => {
     if (!subject.trim() || !description.trim()) {
       setToastNotice('Please fill in both subject and description.');
       setTimeout(() => setToastNotice(''), 3000);
       return;
     }
 
-    const newTicket: SupportTicketPayload = {
-      id: `TICK-${Math.floor(1000 + Math.random() * 9000)}`,
-      category: selectedCategory,
-      subject: subject.trim(),
-      description: description.trim(),
-      date: 'Today',
-      status: 'Open',
-      messages: [
-        {
-          sender: 'User',
-          text: description.trim(),
-          time: 'Just now',
-        },
-      ],
-    };
-
-    setTickets([newTicket, ...tickets]);
-    setSubject('');
-    setDescription('');
-    setAttachedFile(null);
-    setToastNotice('Support ticket submitted successfully!');
-    setActiveTab('my_tickets');
-    setTimeout(() => setToastNotice(''), 3000);
+    setBusy(true);
+    try {
+      await openTicket({
+        category: selectedCategory,
+        subject: subject.trim(),
+        description: description.trim(),
+      });
+      // Re-read rather than guess at the row: the id, the date and the status
+      // are the server's to decide.
+      reloadTickets();
+      setSubject('');
+      setDescription('');
+      setAttachedFile(null);
+      setToastNotice('Support ticket submitted successfully!');
+      setActiveTab('my_tickets');
+    } catch (e) {
+      setToastNotice((e as Error)?.message ?? 'Could not submit that ticket.');
+    } finally {
+      setBusy(false);
+      setTimeout(() => setToastNotice(''), 3000);
+    }
   };
 
-  const handleSendReply = () => {
-    if (!replyText.trim() || !selectedTicket) return;
+  const handleSendReply = async () => {
+    if (!replyText.trim() || !selectedTicket || busy) return;
 
-    const newMsg = {
-      sender: 'User' as const,
-      text: replyText.trim(),
-      time: 'Just now',
-    };
-
-    const updated = {
-      ...selectedTicket,
-      messages: [...selectedTicket.messages, newMsg],
-    };
-
-    setSelectedTicket(updated);
-    setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    const text = replyText.trim();
     setReplyText('');
+    setBusy(true);
+    try {
+      const msg = await replyToTicket(selectedTicket.id, text);
+      const shown = {
+        ...msg,
+        time: new Date(msg.time).toLocaleDateString('en-IN', {
+          day: 'numeric', month: 'short', year: 'numeric',
+        }),
+      };
+      const updated = { ...selectedTicket, messages: [...selectedTicket.messages, shown] };
+      setSelectedTicket(updated);
+      setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    } catch (e) {
+      // Put the text back so it is not lost to a failed send.
+      setReplyText(text);
+      setToastNotice((e as Error)?.message ?? 'Could not send that.');
+      setTimeout(() => setToastNotice(''), 3000);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const FAQ_ITEMS = [
