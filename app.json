@@ -81,7 +81,9 @@
           "icon": "./assets/images/adaptive-monochrome.png"
         }
       ],
-      "./plugins/withAbiFilters"
+      "./plugins/withAbiFilters",
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
