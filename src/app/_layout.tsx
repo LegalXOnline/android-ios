@@ -8,9 +8,11 @@
  */
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 
 import { AuthGate } from '@providers/AuthGate';
 import { Providers } from '@providers/index';
+import { LX } from '@theme';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -19,8 +21,18 @@ export default function RootLayout() {
   // AuthGate hides the splash — it knows when the stored session has been read.
   return (
     <Providers>
+      {/* Dark icons: the bar is transparent under edge-to-edge, so what shows
+          behind it is the screen's own warm background. */}
+      <StatusBar style="dark" />
       <AuthGate>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // Without this the navigator's own background shows through during a
+          // push, which is a white flash on every transition.
+          contentStyle: { backgroundColor: LX.bg },
+        }}
+      >
         {/* Authenticated tab navigator */}
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         {/* Auth / onboarding flow */}

@@ -54,7 +54,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF7F0",
+          "backgroundColor": "#FDF9F2",
           "image": "./assets/images/legalx-logo.png",
           "imageWidth": 140
         }
@@ -89,7 +89,7 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#FBF9F6",
+    "backgroundColor": "#FDF9F2",
     "extra": {
       "router": {},
       "eas": {
