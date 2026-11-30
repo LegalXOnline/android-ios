@@ -6,9 +6,18 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { LawyerProfileScreen } from '@features/lawyer/LawyerProfileScreen';
+import type { ConsultationType } from '@services/consultations.service';
+
+const MODES = new Set<ConsultationType>(['chat', 'voice', 'video']);
 
 export default function LawyerProfileRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
 
-  return <LawyerProfileScreen lawyerId={id ?? ''} />;
+  // A directory card can arrive with a mode already chosen; anything else in
+  // the query string is ignored rather than trusted.
+  const initialMode = MODES.has(mode as ConsultationType)
+    ? (mode as ConsultationType)
+    : undefined;
+
+  return <LawyerProfileScreen lawyerId={id ?? ''} initialMode={initialMode} />;
 }

@@ -10,6 +10,8 @@ import {
   LoadingIndicator,
   SafeScreenWrapper,
   type LawyerCardData,
+  type ConsultMode,
+  type TonalTone,
 } from '@shared/components';
 import { Layout, Spacing } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
@@ -17,6 +19,9 @@ import { getSavedLawyers, unsaveLawyer, type SavedLawyer } from '@services/accou
 import { apiAssetUrl } from '@services/api';
 
 /** The API's directory shape, in the one the card already renders. */
+/** Cycled so two cards in view never share an avatar tint. */
+const AVATAR_TONES: TonalTone[] = ['gold', 'green', 'blue', 'amber'];
+
 function toCard(l: SavedLawyer): LawyerCardData {
   return {
     id: l.slug,
@@ -71,9 +76,12 @@ export function SavedLawyersScreen() {
     };
   }, [reloadToken]);
 
-  const handleLawyerPress = useCallback(
-    (lawyerId: string) => {
-      router.push(`/lawyer/${lawyerId}` as Href);
+  const openProfile = useCallback(
+    (lawyerId: string, mode?: ConsultMode) => {
+      router.push({
+        pathname: '/lawyer/[id]',
+        params: mode ? { id: lawyerId, mode } : { id: lawyerId },
+      } as Href);
     },
     [router]
   );
@@ -93,10 +101,12 @@ export function SavedLawyersScreen() {
     [lawyers]
   );
 
-  const renderItem = ({ item }: { item: LawyerCardData }) => (
+  const renderItem = ({ item, index }: { item: LawyerCardData; index: number }) => (
     <LawyerCard
       lawyer={item}
-      onPress={() => handleLawyerPress(item.id)}
+      tone={AVATAR_TONES[index % AVATAR_TONES.length]}
+      onPress={() => openProfile(item.id)}
+      onModePress={(mode) => openProfile(item.id, mode)}
       onFavouritePress={() => void handleRemoveFavourite(item.id)}
       isFavourited
     />

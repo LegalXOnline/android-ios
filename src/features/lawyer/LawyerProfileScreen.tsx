@@ -1,89 +1,70 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  AppHeader,
-  Avatar,
   Badge,
-  Chip,
+  ConnectedGroup,
+  CookieShape,
   ErrorState,
   FaqAccordion,
+  Icon,
   SafeScreenWrapper,
   SkeletonCard,
   SkeletonList,
-  SecondaryButton,
+  TonalIcon,
+  type ConnectedOption,
 } from '@shared/components';
-import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { LX, LXShape, LXType } from '@theme';
 
-import { StickyBottomCTA } from '../billing/components/StickyBottomCTA';
-import {
-  getLawyerBySlug,
-  toDetailRow,
-  type LawyerDetailRow,
-} from '@services/lawyers.service';
+import { getLawyerBySlug, toDetailRow, type LawyerDetailRow } from '@services/lawyers.service';
 import { getWalletBalance, toCoins } from '@services/profile.service';
-import {
-  initiateConsultation,
-  type ConsultationType,
-} from '@services/consultations.service';
-
-type ConsultationMode = 'Chat' | 'Voice' | 'Video';
-
-interface OptionItem {
-  mode: ConsultationMode;
-  title: string;
-  symbol: SymbolViewProps['name'];
-  duration: string;
-  getFee: (lawyer?: LawyerDetailRow) => number;
-}
+import { initiateConsultation, type ConsultationType } from '@services/consultations.service';
 
 /**
  * The three ways to consult.
  *
- * getFee returns the advocate's own per-minute rate, straight from the API.
- * It used to multiply by fifteen and fall back to invented numbers, which
- * printed a fixed price the client was never charged: the server holds credit
- * up front and then bills ceil(minutes) x rate for the time actually used.
+ * The fee is the advocate's own per-minute rate, straight from the API. It
+ * used to multiply by fifteen and fall back to invented numbers, which printed
+ * a price the client was never charged: the server holds credit up front and
+ * then bills ceil(minutes) × rate for the time actually used.
  */
-const CONSULTATION_OPTIONS: OptionItem[] = [
-  {
-    mode: 'Chat',
-    title: 'Text Chat',
-    symbol: { ios: 'message.fill', android: 'chat', web: 'chat' },
-    duration: 'Billed per minute',
-    getFee: (l) => l?.fee_chat ?? 0,
-  },
-  {
-    mode: 'Voice',
-    title: 'Voice Call',
-    symbol: { ios: 'phone.fill', android: 'call', web: 'call' },
-    duration: 'Billed per minute',
-    getFee: (l) => l?.fee_voice ?? 0,
-  },
-  {
-    mode: 'Video',
-    title: 'Video Call',
-    symbol: { ios: 'video.fill', android: 'videocam', web: 'videocam' },
-    duration: 'Billed per minute',
-    getFee: (l) => l?.fee_video ?? 0,
-  },
+const MODES: ConnectedOption<ConsultationType>[] = [
+  { value: 'chat', label: 'Chat', icon: 'chat' },
+  { value: 'voice', label: 'Voice', icon: 'phone' },
+  { value: 'video', label: 'Video', icon: 'video' },
 ];
+
+const MODE_LABELS: Record<ConsultationType, string> = {
+  chat: 'Chat session',
+  voice: 'Voice call',
+  video: 'Video call',
+};
+
+function feeFor(lawyer: LawyerDetailRow, mode: ConsultationType): number {
+  if (mode === 'chat') return lawyer.fee_chat;
+  if (mode === 'voice') return lawyer.fee_voice;
+  return lawyer.fee_video;
+}
 
 interface LawyerProfileScreenProps {
   lawyerId: string;
+  /** Preselected from a directory card's chat / voice / video button. */
+  initialMode?: ConsultationType;
 }
 
-export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
+export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScreenProps) {
   const router = useRouter();
   const goBack = useGoBack();
-  const [selectedMode, setSelectedMode] = useState<ConsultationMode>('Video');
+  const insets = useSafeAreaInsets();
+
+  const [mode, setMode] = useState<ConsultationType>(initialMode ?? 'chat');
   const [starting, setStarting] = useState(false);
   const [coins, setCoins] = useState<number | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
-
+  const [saved, setSaved] = useState(false);
 
   const [lawyer, setLawyer] = useState<LawyerDetailRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,7 +103,6 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
   if (loading) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Lawyer Profile" showBack onBackPress={goBack} />
         <View style={styles.loadingWrap}>
           <SkeletonCard />
           <SkeletonList count={3} />
@@ -134,7 +114,6 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
   if (!lawyer) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Lawyer Profile" showBack onBackPress={goBack} />
         <ErrorState
           title="Advocate not found"
           description="That profile could not be loaded. Check your connection and try again."
@@ -147,15 +126,17 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
     );
   }
 
-  const initials = lawyer.name
-    .replace('Adv. ', '')
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
+  const initials =
+    lawyer.name
+      .replace(/^Adv\.?\s*/i, '')
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'LX';
 
-  const activeOption = CONSULTATION_OPTIONS.find((o) => o.mode === selectedMode)!;
-  const currentPrice = lawyer ? activeOption.getFee(lawyer) : 0;
+  const online = lawyer.is_available_now;
+  const currentPrice = feeFor(lawyer, mode);
 
   // What the balance actually buys at this advocate's rate. The server holds
   // credit on the same arithmetic, so the two agree.
@@ -175,13 +156,10 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
    * dropping the client into a dead payment screen.
    */
   const startNow = async () => {
-    const type: ConsultationType =
-      selectedMode === 'Video' ? 'video' : selectedMode === 'Voice' ? 'voice' : 'chat';
-
     setStarting(true);
     setStartError(null);
     try {
-      const result = await initiateConsultation({ lawyerId: lawyer.id, type });
+      const result = await initiateConsultation({ lawyerId: lawyer.id, type: mode });
 
       if (result.fundedBy === 'razorpay') {
         setStartError('Your LX balance ran out. Add coins from your profile to continue.');
@@ -194,7 +172,7 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
           id: result.consultationId,
           name: result.lawyerName ?? lawyer.name,
           fee: String(currentPrice),
-          type,
+          type: mode,
         },
       });
     } catch (err) {
@@ -206,198 +184,151 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Lawyer Profile" showBack onBackPress={goBack} />
-
-      <View style={styles.container}>
+      <View style={styles.screen}>
         <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.headerCard}>
-            <Avatar
-              uri={lawyer.photo_url}
-              initials={initials}
-              size="xl"
-            />
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={goBack}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={styles.topButton}
+            >
+              <Icon name="chevronLeft" size={24} color={LX.ink} />
+            </Pressable>
+            <Pressable
+              onPress={() => setSaved((on) => !on)}
+              accessibilityRole="button"
+              accessibilityLabel={saved ? 'Remove saved advocate' : 'Save advocate'}
+              style={styles.topButton}
+            >
+              <Icon name="heart" size={24} color={saved ? LX.danger : LX.ink} />
+            </Pressable>
+          </View>
 
-            <View style={styles.headerInfo}>
-              <View style={styles.nameRow}>
-                <Text style={styles.lawyerName}>{lawyer.name}</Text>
-                <SymbolView
-                  name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }}
-                  size={20}
-                  tintColor={Colors.primary}
-                />
-              </View>
-              <Text style={styles.titleSub}>{lawyer.title}</Text>
-              <Text style={styles.barNumber}>Bar Council Reg: {lawyer.bar_registration}</Text>
+          <View style={styles.identity}>
+            <CookieShape size={104} color={LX.goldSoft}>
+              <Text style={styles.initials}>{initials}</Text>
+            </CookieShape>
+
+            <View style={styles.names}>
+              <Text style={styles.name}>{lawyer.name}</Text>
+              <Text style={styles.title}>{lawyer.title}</Text>
             </View>
 
-            <View style={styles.metaRow}>
-              <Badge label={`★ ${lawyer.rating_avg} (${lawyer.review_count} reviews)`} variant="success" />
-              <Badge label={`${lawyer.experience_years} Years Experience`} variant="default" />
-              {lawyer.is_available_now ? (
-                <Badge label="Available Now" variant="success" />
-              ) : (
-                <Badge label="Offline — Book for Later" variant="warning" />
-              )}
+            <View style={styles.badges}>
+              {lawyer.verified && <Badge label="Bar Council verified" variant="verified" />}
+              <Badge label={online ? 'Online' : 'Offline'} variant={online ? 'online' : 'offline'} />
             </View>
           </View>
 
-          {!lawyer.is_available_now ? (
-            <View style={styles.bookingCard}>
-              <Text style={styles.sectionTitle}>Currently offline</Text>
-              <Text style={styles.offlineNote}>
+          <View style={styles.stats}>
+            <Stat value={`₹${currentPrice}`} label="Fee per minute" />
+            <View style={styles.statDivider} />
+            <Stat value={`${lawyer.experience_years} yrs`} label="Experience" />
+            <View style={styles.statDivider} />
+            <Stat value={online ? 'Online' : 'Offline'} label="Status" />
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Choose how to talk</Text>
+            <ConnectedGroup
+              options={online ? MODES : MODES.map((m) => ({ ...m, disabled: true }))}
+              value={mode}
+              onChange={setMode}
+            />
+          </View>
+
+          <Pressable
+            onPress={() => router.push('/profile/lx-coins' as Href)}
+            accessibilityRole="button"
+            accessibilityLabel="Your LX coin balance"
+            style={({ pressed }) => [styles.balance, pressed && styles.balancePressed]}
+          >
+            <TonalIcon icon="plusCircle" size={44} tone="white" iconSize={22} />
+            <View style={styles.balanceText}>
+              <Text style={styles.balanceLabel}>Your balance</Text>
+              <Text style={styles.balanceValue}>
+                {coins === null ? 'Checking…' : `${coins} LX coins`}
+              </Text>
+            </View>
+            <Text style={styles.balanceNote}>
+              {shortOfCoins
+                ? `Not enough for a minute at ₹${currentPrice}`
+                : affordableMinutes !== null
+                  ? `About ${affordableMinutes} min at this rate`
+                  : '1 coin = ₹1, charged by the minute'}
+            </Text>
+          </Pressable>
+
+          {!online && (
+            <View style={styles.offline}>
+              <Text style={styles.offlineText}>
                 {lawyer.name} is not taking consultations right now. Booking a slot for later is
                 not supported yet, so rather than take a time we cannot honour, try an advocate who
                 is online.
               </Text>
-              <SecondaryButton
-                label="See advocates online now"
+              <Pressable
                 onPress={() => router.replace('/(tabs)/talk-to-lawyer')}
-              />
-            </View>
-          ) : (
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>Start a consultation</Text>
-
-              <View style={styles.balanceRow}>
-                <SymbolView
-                  name={{ ios: 'indianrupeesign.circle.fill', android: 'paid', web: 'paid' }}
-                  size={18}
-                  tintColor={Colors.primary}
-                />
-                <Text style={styles.balanceText}>
-                  {coins === null
-                    ? 'Checking your LX balance…'
-                    : shortOfCoins
-                      ? `${coins} LX — not enough for a minute at ₹${currentPrice}/min`
-                      : `${coins} LX available · about ${affordableMinutes} min of ${selectedMode.toLowerCase()}`}
-                </Text>
-
-                {shortOfCoins && (
-                  <Pressable
-                    onPress={() => router.push('/profile/lx-coins' as Href)}
-                    accessibilityRole="button"
-                    hitSlop={8}
-                  >
-                    <Text style={styles.addCoins}>Add coins</Text>
-                  </Pressable>
-                )}
-              </View>
-
-              <View style={styles.modeCardsGrid}>
-                {CONSULTATION_OPTIONS.map((opt) => {
-                  const isSelected = selectedMode === opt.mode;
-                  const fee = opt.getFee(lawyer);
-
-                  return (
-                    <Pressable
-                      key={opt.mode}
-                      onPress={() => setSelectedMode(opt.mode)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: isSelected }}
-                      style={({ pressed }) => [
-                        styles.modeCard,
-                        isSelected && styles.modeCardSelected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <View style={styles.modeHeader}>
-                        <View style={styles.iconCircle}>
-                          <SymbolView
-                            name={opt.symbol}
-                            size={22}
-                            tintColor={isSelected ? Colors.primary : Colors.textSecondary}
-                          />
-                        </View>
-                        <View style={styles.modeText}>
-                          <Text style={[styles.modeTitle, isSelected && styles.modeTitleSelected]}>
-                            {opt.title}
-                          </Text>
-                          <Text style={styles.modeDuration}>{opt.duration}</Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.modeFeeRow}>
-                        <Text style={styles.feeVal}>₹{fee}/min</Text>
-                        <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
-                          {isSelected && <View style={styles.radioDot} />}
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <Text style={styles.billingNote}>
-                Paid in LX coins — one coin is ₹1 — and charged by the minute for the time you
-                actually use. New accounts start with 100 free coins.
-              </Text>
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.offlineCta, pressed && styles.balancePressed]}
+              >
+                <Text style={styles.offlineCtaText}>See advocates online now</Text>
+              </Pressable>
             </View>
           )}
 
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Practice Areas & Expertise</Text>
-            <View style={styles.tagsWrap}>
-              {lawyer.practice_areas.map((tag) => (
-                <Chip key={tag} label={tag} />
+          <ChipSection title="Practice areas" items={lawyer.practice_areas} />
+          <ChipSection title="Languages" items={lawyer.languages} />
+
+          {lawyer.courts.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Court practice locations</Text>
+              {lawyer.courts.map((court) => (
+                <View key={court} style={styles.bulletRow}>
+                  <Icon name="check" size={16} color={LX.goldText} />
+                  <Text style={styles.bulletText}>{court}</Text>
+                </View>
               ))}
             </View>
-          </View>
+          )}
 
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Languages Spoken</Text>
-            <View style={styles.tagsWrap}>
-              {lawyer.languages.map((lang) => (
-                <Chip key={lang} label={lang} />
+          {lawyer.about ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>About</Text>
+              <Text style={styles.body}>{lawyer.about}</Text>
+            </View>
+          ) : null}
+
+          {lawyer.education.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Education</Text>
+              {lawyer.education.map((edu) => (
+                <View key={edu} style={styles.bulletRow}>
+                  <Icon name="check" size={16} color={LX.goldText} />
+                  <Text style={styles.bulletText}>{edu}</Text>
+                </View>
               ))}
             </View>
-          </View>
+          )}
 
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Court Practice Locations</Text>
-            {lawyer.courts.map((court, idx) => (
-              <View key={idx} style={styles.courtRow}>
-                <SymbolView
-                  name={{ ios: 'building.columns.fill', android: 'account_balance', web: 'account_balance' }}
-                  size={16}
-                  tintColor={Colors.primary}
-                />
-                <Text style={styles.courtText}>{court}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>About Advocate</Text>
-            <Text style={styles.bioText}>{lawyer.about}</Text>
-          </View>
-
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Education & Qualifications</Text>
-            {lawyer.education.map((edu, idx) => (
-              <View key={idx} style={styles.eduRow}>
-                <SymbolView
-                  name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                  size={16}
-                  tintColor={Colors.primary}
-                />
-                <Text style={styles.eduText}>{edu}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Frequently Asked Questions</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Frequently asked</Text>
             <FaqAccordion
               items={[
                 {
                   id: 'faq-l1',
-                  question: 'How do I connect with the Advocate after booking?',
+                  question: 'How do I connect after starting?',
                   answer:
-                    'Your Advocate will connect with you via chat, voice call, or video call at the scheduled session time.',
+                    'The room opens as soon as the advocate accepts. Billing starts when you are both in it, not when you tap Start.',
+                },
+                {
+                  id: 'faq-l2',
+                  question: 'What does a consultation cost?',
+                  answer:
+                    'The advocate’s per-minute rate, charged in LX coins for the time you actually use. One coin is ₹1, and new accounts start with 100 free coins.',
                 },
               ]}
             />
@@ -405,268 +336,179 @@ export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
         </ScrollView>
 
         {startError && (
-          <View style={styles.startError}>
-            <Text style={styles.startErrorText}>{startError}</Text>
+          <View style={styles.error}>
+            <Text style={styles.errorText}>{startError}</Text>
           </View>
         )}
 
-        <StickyBottomCTA
-          label={
-            starting
-              ? 'Connecting…'
-              : !lawyer.is_available_now
-                ? 'Advocate is offline'
-                : shortOfCoins
-                  ? 'Add coins to start'
-                  : `Start ${activeOption.title} — ${currentPrice} LX/min`
-          }
-          onPress={() =>
-            shortOfCoins ? router.push('/profile/lx-coins' as Href) : void startNow()
-          }
-          disabled={starting || !lawyer.is_available_now}
-          testID="lawyer-continue-button"
-        />
+        <View style={[styles.actionBar, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.actionText}>
+            <Text style={styles.actionLabel}>{MODE_LABELS[mode]}</Text>
+            <Text style={styles.actionPrice}>₹{currentPrice}/min</Text>
+          </View>
+
+          <Pressable
+            onPress={() => (shortOfCoins ? router.push('/profile/lx-coins' as Href) : void startNow())}
+            disabled={starting || !online}
+            accessibilityRole="button"
+            testID="lawyer-continue-button"
+            style={({ pressed }) => [
+              styles.startButton,
+              (starting || !online) && styles.startDisabled,
+              pressed && styles.startPressed,
+            ]}
+          >
+            <Text style={styles.startText}>
+              {starting
+                ? 'Connecting…'
+                : !online
+                  ? 'Offline'
+                  : shortOfCoins
+                    ? 'Add coins'
+                    : 'Start now'}
+            </Text>
+            {!starting && online && !shortOfCoins && (
+              <Icon name="arrowRight" size={18} color={LX.onGold} />
+            )}
+          </Pressable>
+        </View>
       </View>
     </SafeScreenWrapper>
   );
 }
 
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function ChipSection({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.chips}>
+        {items.map((item) => (
+          <Badge key={item} label={item} variant="tonal" />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  loadingWrap: { padding: Spacing.md, gap: Spacing.md },
-  offlineNote: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-    marginBottom: Spacing.md,
-  },
-  balanceRow: {
-    flexDirection: 'row',
+  screen: { flex: 1, backgroundColor: LX.bg },
+  loadingWrap: { padding: 20, gap: 16 },
+  content: { paddingBottom: 24, gap: 20 },
+
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 8 },
+  topButton: {
+    width: 48,
+    height: 48,
+    borderRadius: LXShape.full,
     alignItems: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: Spacing.md,
-  },
-  balanceText: { flex: 1, fontSize: FontSize.bodySmall, color: Colors.ink },
-  addCoins: { fontSize: FontSize.bodySmall, fontWeight: FontWeight.semibold, color: Colors.primary },
-  billingNote: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-    marginTop: Spacing.sm,
-  },
-  startError: {
-    marginHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radii.card,
-    borderWidth: 1,
-    borderColor: Colors.danger,
-    backgroundColor: Colors.surfaceAlt,
-  },
-  startErrorText: { fontSize: FontSize.bodySmall, color: Colors.danger, lineHeight: 18 },
-  container: {
-    flex: 1,
-    position: 'relative',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: 24,
-    gap: Spacing.lg,
-  },
-  headerCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.lg,
-    alignItems: 'center',
-    gap: Spacing.md,
-    ...Shadows.card,
-  },
-  headerInfo: {
-    alignItems: 'center',
-    gap: Spacing.xs / 2,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  lawyerName: {
-    ...Typography.h1,
-    fontSize: 22,
-    color: Colors.ink,
-  },
-  titleSub: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.primary,
-    fontWeight: FontWeight.semibold,
-  },
-  barNumber: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
   },
-  bookingCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.md,
-    ...Shadows.card,
-  },
-  inputLabel: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-    marginBottom: 4,
-  },
-  notesInput: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.sm,
-    fontSize: FontSize.bodySmall,
-    color: Colors.ink,
-    textAlignVertical: 'top',
-  },
-  sectionBlock: {
-    gap: Spacing.xs,
-  },
-  sectionTitle: {
-    ...Typography.h2,
-    fontSize: 18,
-    color: Colors.ink,
-    marginBottom: Spacing.xs / 2,
-  },
-  modeCardsGrid: {
-    gap: Spacing.sm,
-  },
-  modeCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    ...Shadows.card,
-  },
-  modeCardSelected: {
-    borderColor: Colors.primary,
+
+  identity: { alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  initials: { fontSize: 35, fontWeight: '500', color: LX.onGoldSoft },
+  names: { alignItems: 'center', gap: 2 },
+  name: { ...LXType.headlineSmall, color: LX.ink, textAlign: 'center' },
+  title: { ...LXType.bodyMedium, color: LX.inkMuted },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+
+  stats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: LXShape.lg,
     backgroundColor: LX.surfaceSunken,
   },
-  pressed: {
-    opacity: 0.85,
-  },
-  modeHeader: {
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { ...LXType.sectionTitle, color: LX.ink },
+  statLabel: { ...LXType.bodySmall, color: LX.inkMuted },
+  statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: LX.borderStrong },
+
+  section: { paddingHorizontal: 20, gap: 12 },
+  sectionTitle: { ...LXType.sectionTitle, color: LX.ink },
+  body: { ...LXType.bodyMedium, color: LX.inkMuted },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  bulletText: { flex: 1, ...LXType.bodyMedium, color: LX.inkMuted },
+
+  balance: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: 12,
+    marginHorizontal: 20,
+    padding: 16,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.surfaceHover,
   },
-  iconCircle: {
-    width: 40,
+  balancePressed: { opacity: 0.85 },
+  balanceText: { flex: 1 },
+  balanceLabel: { ...LXType.bodySmall, color: LX.inkMuted },
+  balanceValue: { ...LXType.sectionTitle, color: LX.ink },
+  balanceNote: { ...LXType.bodySmall, color: LX.inkMuted, width: 120, textAlign: 'right' },
+
+  offline: {
+    marginHorizontal: 20,
+    padding: 16,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.surfaceSunken,
+    gap: 12,
+  },
+  offlineText: { ...LXType.bodyMedium, color: LX.inkMuted },
+  offlineCta: {
+    alignSelf: 'flex-start',
     height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
+    paddingHorizontal: 20,
+    borderRadius: LXShape.full,
+    backgroundColor: LX.goldSoft,
     justifyContent: 'center',
   },
-  modeText: {
-    flex: 1,
-    gap: 2,
+  offlineCtaText: { ...LXType.label, color: LX.onGoldSoft },
+
+  error: {
+    marginHorizontal: 20,
+    marginBottom: 8,
+    padding: 16,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.dangerSoft,
   },
-  modeTitle: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  modeTitleSelected: {
-    color: Colors.primary,
-  },
-  modeDuration: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  modeFeeRow: {
+  errorText: { ...LXType.bodyMedium, color: LX.onDangerSoft },
+
+  actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    borderTopLeftRadius: LXShape.xl,
+    borderTopRightRadius: LXShape.xl,
+    backgroundColor: LX.surfaceSunken,
   },
-  feeVal: {
-    ...Typography.price,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.border,
+  actionText: { flex: 1 },
+  actionLabel: { ...LXType.bodySmall, color: LX.inkMuted },
+  actionPrice: { ...LXType.title, color: LX.ink },
+  startButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    height: 56,
+    paddingHorizontal: 28,
+    borderRadius: LXShape.full,
+    backgroundColor: LX.gold,
   },
-  radioCircleSelected: {
-    borderColor: Colors.primary,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.primary,
-  },
-  tagsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  courtRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingVertical: 2,
-  },
-  courtText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.ink,
-  },
-  bioText: {
-    ...Typography.body,
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 22,
-  },
-  eduRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingVertical: 3,
-  },
-  eduText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.ink,
-    flex: 1,
-  },
+  startDisabled: { backgroundColor: LX.borderStrong },
+  startPressed: { backgroundColor: LX.goldPressed },
+  startText: { ...LXType.label, color: LX.onGold },
 });
