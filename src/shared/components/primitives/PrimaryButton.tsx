@@ -29,8 +29,13 @@ interface PrimaryButtonProps extends Pick<PressableProps, 'onPress' | 'testID'> 
   style?: StyleProp<ViewStyle>;
 }
 
+/**
+ * filled is the brand gold under dark ink, which is the call to action the
+ * design uses throughout. M3.primary is the tone-40 gold — right for text and
+ * icons on a light ground, but as a fill it is the darker, duller one.
+ */
 const FILL: Record<Variant, { bg: string; fg: string }> = {
-  filled: { bg: M3.primary, fg: M3.onPrimary },
+  filled: { bg: M3.brand, fg: M3.onBrand },
   tonal: { bg: M3.secondaryContainer, fg: M3.onSecondaryContainer },
   text: { bg: 'transparent', fg: M3.primary },
 };

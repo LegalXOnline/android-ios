@@ -4,13 +4,12 @@
  * Used as a custom header replacement on stacked screens (Service Detail,
  * Lawyer Profile, Profile sub-screens, Consultation Booking steps).
  *
- * Rules:
- * - H1 title (22px semibold) per 04_Design_System §3.
- * - Optional back arrow (showBack) with onBackPress callback.
- * - Optional rightElement slot for screen-specific actions (e.g. favourite icon).
- * - Renders inside safe area — assumes parent provides SafeScreenWrapper.
+ * A Material small top app bar: the title sits after the navigation icon
+ * rather than centred between two slots, so it lines up with the content
+ * beneath it and has room to be a real title instead of one truncated line.
+ *
+ * Renders inside the safe area — assumes a parent SafeScreenWrapper.
  */
-import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { type ReactNode } from 'react';
 import {
@@ -22,9 +21,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, Layout, Spacing, Typography } from '@theme';
+import { LX, LXShape, LXType } from '@theme';
 import { useIdentity } from '@providers/ProfileProvider';
 import { Avatar } from '../primitives/Avatar';
+import { Icon } from '../primitives/Icon';
 
 interface AppHeaderProps {
   title: string;
@@ -55,32 +55,22 @@ export function AppHeader({
 
   return (
     <View style={[styles.container, style]}>
-      {/* Left: back button */}
-      <View style={styles.sideSlot}>
-        {showBack && (
-          <Pressable
-            onPress={onBackPress}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-          >
-            <SymbolView
-              name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-              size={22}
-              tintColor={Colors.ink}
-            />
-          </Pressable>
-        )}
-      </View>
+      {showBack && (
+        <Pressable
+          onPress={onBackPress}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        >
+          <Icon name="chevronLeft" size={24} color={LX.ink} />
+        </Pressable>
+      )}
 
-      {/* Center: title */}
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
 
-      {/* Right: optional action slot */}
-      <View style={[styles.sideSlot, styles.rightSlot]}>
+      <View style={styles.rightSlot}>
         {rightElement ?? (
           showProfile ? (
             <Pressable
@@ -107,22 +97,20 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: Layout.minTapTarget,
-    paddingHorizontal: Layout.screenPaddingH,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface,
-  },
-  sideSlot: {
-    width: Layout.minTapTarget,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    gap: 4,
+    minHeight: 64,
+    paddingLeft: 8,
+    paddingRight: 16,
+    backgroundColor: LX.bg,
   },
   rightSlot: {
     alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   backButton: {
-    minWidth: Layout.minTapTarget,
-    minHeight: Layout.minTapTarget,
+    width: 48,
+    height: 48,
+    borderRadius: LXShape.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -130,9 +118,9 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   title: {
-    ...Typography.h1,
-    color: Colors.ink,
+    ...LXType.title,
+    color: LX.ink,
     flex: 1,
-    textAlign: 'center',
+    marginLeft: 8,
   },
 });

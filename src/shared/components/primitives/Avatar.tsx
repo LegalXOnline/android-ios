@@ -1,13 +1,17 @@
 /**
- * Avatar — Circular image with initials fallback.
+ * Avatar — a photo, or the initials monogram when there is none.
  *
- * Used for: lawyer profile photo (LawyerCard, LawyerProfile), user avatar (Home header).
- * - Falls back to an initials monogram if no URI or image fails to load.
+ * Initials sit in the scalloped container the design uses everywhere; a photo
+ * stays a circle, because clipping a remote image to that path costs an SVG
+ * mask and the tonal fill is what carries the family resemblance anyway.
  */
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Radii } from '@theme';
+import { LX } from '@theme';
+
+import { CookieShape } from './CookieShape';
+import { tonalColors, type TonalTone } from './TonalIcon';
 
 type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -15,14 +19,15 @@ const SIZE_MAP: Record<AvatarSize, number> = {
   sm: 32,
   md: 44,
   lg: 56,
-  xl: 80,
+  xl: 96,
 };
 
+/** Kept at the design's ratio — a third of the container, give or take. */
 const FONT_MAP: Record<AvatarSize, number> = {
   sm: 12,
-  md: FontSize.label,
-  lg: FontSize.h2,
-  xl: FontSize.h1,
+  md: 16,
+  lg: 19,
+  xl: 33,
 };
 
 interface AvatarProps {
@@ -31,6 +36,7 @@ interface AvatarProps {
   /** 1–2 character initials shown when no image is available */
   initials?: string;
   size?: AvatarSize;
+  tone?: TonalTone;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
@@ -39,62 +45,53 @@ export function Avatar({
   uri,
   initials = '?',
   size = 'md',
+  tone = 'gold',
   style,
   accessibilityLabel,
 }: AvatarProps) {
   const dimension = SIZE_MAP[size];
-  const fontSize = FONT_MAP[size];
+  const { bg, fg } = tonalColors(tone);
 
-  const containerStyle = {
-    width: dimension,
-    height: dimension,
-    borderRadius: dimension / 2, // perfect circle
-  };
-
-  return (
-    <View
-      style={[styles.base, containerStyle, style]}
-      accessibilityLabel={accessibilityLabel}
-      accessible={Boolean(accessibilityLabel)}
-    >
-      {uri ? (
+  if (uri) {
+    return (
+      <View
+        style={[
+          styles.photo,
+          { width: dimension, height: dimension, borderRadius: dimension / 2 },
+          style,
+        ]}
+        accessibilityLabel={accessibilityLabel}
+        accessible={Boolean(accessibilityLabel)}
+      >
         <Image
           source={{ uri }}
-          style={[styles.image, containerStyle]}
+          style={StyleSheet.absoluteFill}
           contentFit="cover"
-          // Transition for smooth loading
           transition={200}
-          // On error, the fallback initials View beneath is shown
-          // because Image renders on top; if it errors, it hides
-          onError={() => undefined} // expo-image handles graceful fallback
           accessibilityLabel={accessibilityLabel}
         />
-      ) : (
-        <Text style={[styles.initials, { fontSize }]}>
-          {initials.slice(0, 2).toUpperCase()}
-        </Text>
-      )}
-    </View>
+      </View>
+    );
+  }
+
+  return (
+    <CookieShape size={dimension} color={bg} style={style}>
+      <Text
+        style={[styles.initials, { fontSize: FONT_MAP[size], color: fg }]}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {initials.slice(0, 2).toUpperCase()}
+      </Text>
+    </CookieShape>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    backgroundColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+  photo: {
+    backgroundColor: LX.surfaceRaised,
     overflow: 'hidden',
-    borderRadius: Radii.pill,
-  },
-  image: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
   initials: {
-    color: Colors.ink,
-    fontWeight: FontWeight.semibold,
+    fontWeight: '500',
   },
 });

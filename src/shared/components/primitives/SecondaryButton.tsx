@@ -1,12 +1,9 @@
 /**
- * SecondaryButton — Ink border outline, ink text.
+ * SecondaryButton — the tonal action that sits beside a filled one.
  *
- * Rules (04_Design_System.md §5.7):
- * - Outline style, Slate Navy border and text.
- * - Used for secondary/cancel actions that sit beside a primary action.
- * - Ghost variant (transparent) is a separate pattern — see 04_Design_System §5.7.
- * - Disabled: border + textSecondary.
- * - Min tap target 44×44px.
+ * Tonal rather than outlined. A 1.5px near-black border is heavier than the
+ * primary button beside it, which inverts the hierarchy it is supposed to sit
+ * under; the tonal container carries the same weight at a lower emphasis.
  */
 import {
   ActivityIndicator,
@@ -18,7 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, Radii, Spacing, Typography } from '@theme';
+import { LX, LXShape, LXType } from '@theme';
 
 interface SecondaryButtonProps extends Pick<PressableProps, 'onPress' | 'testID'> {
   label: string;
@@ -47,7 +44,7 @@ export function SecondaryButton({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
-        isDisabled ? styles.disabledBorder : styles.activeBorder,
+        isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
         style,
       ]}
@@ -55,7 +52,7 @@ export function SecondaryButton({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={Colors.ink}
+          color={LX.onGoldSoft}
           accessibilityLabel="Loading"
         />
       ) : (
@@ -69,30 +66,25 @@ export function SecondaryButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 44,
-    borderRadius: Radii.button,
-    borderWidth: 1.5,
-    paddingHorizontal: Spacing.xxl,
-    paddingVertical: Spacing.md,
+    minHeight: 48,
+    borderRadius: LXShape.full,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
+    backgroundColor: LX.goldSoft,
   },
-  activeBorder: {
-    borderColor: Colors.ink,
-  },
-  disabledBorder: {
-    borderColor: Colors.border,
+  disabled: {
+    backgroundColor: LX.border,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.85,
   },
   label: {
-    ...Typography.body,
-    color: Colors.ink,
-    fontWeight: '600',
+    ...LXType.label,
+    color: LX.onGoldSoft,
   },
   labelDisabled: {
-    color: Colors.textSecondary,
+    color: LX.inkFaint,
   },
 });

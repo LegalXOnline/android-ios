@@ -15,7 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, Layout, Radii, Spacing, Typography } from '@theme';
+import { Colors, LX, LXShape, Spacing, Typography } from '@theme';
 
 interface SearchBarProps {
   value: string;
@@ -83,13 +83,13 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: Layout.minTapTarget,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.button,
-    backgroundColor: Colors.surfaceAlt,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.sm,
+    // A tonal field rather than a bordered white one: on a cream ground a
+    // hairline box reads as a disabled input.
+    minHeight: 56,
+    borderRadius: LXShape.xl,
+    backgroundColor: LX.surfaceRaised,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
   },
   searchIcon: {
     flexShrink: 0,

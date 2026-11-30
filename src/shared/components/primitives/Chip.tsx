@@ -17,7 +17,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Radii, Spacing } from '@theme';
+import { LX, LXShape, LXType } from '@theme';
 
 interface ChipProps {
   label: string;
@@ -63,32 +63,29 @@ export function Chip({ label, selected = false, onPress, style, testID }: ChipPr
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: Radii.pill,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderWidth: 1,
+    borderRadius: LXShape.chip,
+    paddingHorizontal: 14,
     alignSelf: 'flex-start',
-    minHeight: 36,
+    minHeight: 40,
     justifyContent: 'center',
+    borderWidth: 1,
   },
   defaultBg: {
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
+    backgroundColor: 'transparent',
+    borderColor: LX.borderStrong,
   },
   selectedBg: {
-    // Mode selector selected state: filled navy (04_Design_System §5.8)
-    backgroundColor: Colors.ink,
-    borderColor: Colors.ink,
+    backgroundColor: LX.goldSoft,
+    borderColor: LX.goldSoft,
   },
   label: {
-    fontSize: FontSize.label,
-    fontWeight: FontWeight.medium,
+    ...LXType.label,
   },
   defaultLabel: {
-    color: Colors.ink,
+    color: LX.inkMuted,
   },
   selectedLabel: {
-    color: Colors.surfaceAlt, // white on navy — WCAG AA
+    color: LX.onGoldSoft,
   },
   pressed: {
     opacity: 0.7,
