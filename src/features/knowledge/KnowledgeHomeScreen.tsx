@@ -11,7 +11,6 @@ import {
 import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTabBarInset } from '@shared/components/navigation/FloatingTabBar';
 import { LX, LXShape, LXType } from '@theme';
 
 import { RightsFeed } from './components/RightsFeed';
@@ -41,7 +40,7 @@ const SECTIONS: { key: Section; label: string; title: string; hint: string }[] =
 
 export function KnowledgeHomeScreen() {
   const insets = useSafeAreaInsets();
-  const bottomInset = useTabBarInset();
+  const bottomInset = 24;
 
   const [section, setSection] = useState<Section>('updates');
   const [search, setSearch] = useState('');

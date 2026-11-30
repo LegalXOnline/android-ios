@@ -1,71 +1,54 @@
-import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuth } from '@providers/AuthProvider';
 import { useIdentity } from '@providers/ProfileProvider';
-import { Avatar } from '@shared/components';
-import { LXCard, LXIconChip, LXPill, LXSectionHeader } from '@shared/components/lx';
 import {
-  useTabBarAutoHide,
-  useTabBarInset,
-} from '@shared/components/navigation/FloatingTabBar';
+  CookieShape,
+  Icon,
+  ListGroup,
+  ListRow,
+  TonalIcon,
+  tonalColors,
+  type IconName,
+  type TonalTone,
+} from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
 
 import { getServices, type ServiceCard as ServiceCardData } from '@services/services.service';
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 
-const LOGO = require('../../../assets/images/legalx-mark.png');
-
-interface Shortcut {
+interface QuickAction {
   key: string;
-  symbol: SymbolViewProps['name'];
-  title: string;
-  caption: string;
+  icon: IconName;
+  tone: TonalTone;
+  label: string;
   href: Href;
 }
 
-const SHORTCUTS: Shortcut[] = [
+const QUICK_ACTIONS: QuickAction[] = [
+  { key: 'docs', icon: 'document', tone: 'gold', label: 'Documents', href: '/(tabs)/documentation' },
   {
-    key: 'docs',
-    symbol: { ios: 'doc.text.fill', android: 'description', web: 'description' },
-    title: 'Docs',
-    caption: '8 services',
-    href: '/(tabs)/documentation',
-  },
-  {
-    key: 'learn',
-    symbol: { ios: 'book.fill', android: 'menu_book', web: 'menu_book' },
-    title: 'Learn',
-    caption: 'Know your rights',
+    key: 'rights',
+    icon: 'knowledge',
+    tone: 'green',
+    label: 'Know your rights',
     href: '/(tabs)/knowledge-centre',
   },
-  {
-    key: 'lawyers',
-    symbol: { ios: 'bubble.left.fill', android: 'support_agent', web: 'support_agent' },
-    title: 'Lawyers',
-    caption: 'Consult now',
-    href: '/(tabs)/talk-to-lawyer',
-  },
+  { key: 'orders', icon: 'bookmark', tone: 'blue', label: 'My orders', href: '/profile/orders' },
 ];
 
+/** Cycled over the advocate rail so adjacent avatars never share a tint. */
+const AVATAR_TONES: TonalTone[] = ['gold', 'green', 'blue', 'amber'];
+
+/** The tone a document row's icon takes, by position. */
+const DOC_TONES: TonalTone[] = ['gold', 'green', 'blue'];
+
 export function HomeScreen() {
-  const { onScroll } = useTabBarAutoHide();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const bottomInset = useTabBarInset();
-  const { user, refresh } = useAuth();
+  const identity = useIdentity();
 
   const [refreshing, setRefreshing] = useState(false);
   const [services, setServices] = useState<ServiceCardData[]>([]);
@@ -79,8 +62,8 @@ export function HomeScreen() {
     (async () => {
       const [svc, law] = await Promise.allSettled([getServices(), getLawyers()]);
       if (cancelled) return;
-      if (svc.status === 'fulfilled') setServices(svc.value.slice(0, 5));
-      if (law.status === 'fulfilled') setLawyers(law.value.slice(0, 3).map(toListRow));
+      if (svc.status === 'fulfilled') setServices(svc.value.slice(0, 4));
+      if (law.status === 'fulfilled') setLawyers(law.value.map(toListRow));
       setRefreshing(false);
     })();
     return () => {
@@ -91,285 +74,280 @@ export function HomeScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     setAttempt((n) => n + 1);
-    void refresh();
-  }, [refresh]);
+  }, []);
 
-  const identity = useIdentity();
-  const firstName = identity.firstName;
-  const credit = user?.freeCreditPaise ? Math.floor(user.freeCreditPaise / 100) : 0;
+  // Online advocates lead the rail; nobody online is a real state, not an
+  // empty one, so the whole directory still shows.
+  const rail = [...lawyers].sort(
+    (a, b) => Number(b.is_available_now) - Number(a.is_available_now),
+  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={LX.goldText} />
         }
       >
-        <View style={styles.header}>
-          <Image source={LOGO} style={styles.logo} contentFit="contain" transition={0} />
-
-          <View style={styles.greeting}>
-            <Text style={styles.overline}>LEGALX</Text>
-            <Text style={styles.welcome} numberOfLines={2}>
-              {firstName ? `Hello, ${firstName}` : 'Welcome back'}
-            </Text>
+        <View style={styles.topBar}>
+          <View style={styles.brand}>
+            <View style={styles.mark}>
+              <Text style={styles.markText}>LX</Text>
+            </View>
+            <Text style={styles.brandName}>LegalX</Text>
           </View>
 
           <Pressable
-            onPress={() => router.push('/profile/lx-coins' as Href)}
+            onPress={() => router.push('/profile/notifications' as Href)}
             accessibilityRole="button"
-            accessibilityLabel={`Credit balance ${credit} rupees`}
-            style={({ pressed }) => [styles.credit, pressed && { backgroundColor: LX.goldSoft }]}
+            accessibilityLabel="Notifications"
+            style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
           >
-            <SymbolView
-              name={{ ios: 'indianrupeesign.circle.fill', android: 'paid', web: 'paid' }}
-              size={16}
-              tintColor={LX.goldText}
-            />
-            <Text style={styles.creditText}>{credit}</Text>
+            <Icon name="bell" size={24} color={LX.inkMuted} />
           </Pressable>
+        </View>
 
-          <Pressable
-            onPress={() => router.push('/profile' as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="Your profile"
-          >
-            <Avatar uri={identity.avatarUrl} initials={identity.initials} size="md" />
-          </Pressable>
+        <View style={styles.intro}>
+          <Text style={styles.headline}>
+            {identity.firstName ? `Legal help, ${identity.firstName}` : 'Legal help, when you need it'}
+          </Text>
+          <Text style={styles.subhead}>
+            Talk to a verified advocate, order documents, or learn your rights in plain language.
+          </Text>
         </View>
 
         <Pressable
-          onPress={() => router.push('/(tabs)/knowledge-centre')}
+          onPress={() => router.push('/(tabs)/talk-to-lawyer')}
           accessibilityRole="search"
-          accessibilityLabel="Search legal services, lawyers and guides"
-          style={styles.search}
+          accessibilityLabel="Search advocates, documents and guides"
+          style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}
         >
-          <SymbolView
-            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-            size={19}
-            tintColor={LX.inkFaint}
-          />
-          <TextInput
-            editable={false}
-            pointerEvents="none"
-            value=""
-            placeholder="Search legal services, lawyers, guides"
-            placeholderTextColor={LX.inkFaint}
-            style={styles.searchInput}
-          />
+          <Icon name="search" size={24} color={LX.inkMuted} />
+          <Text style={styles.searchText}>Search advocates, documents, guides</Text>
         </Pressable>
 
-        <View style={styles.shortcuts}>
-          {SHORTCUTS.map((s) => (
-            <LXCard key={s.key} style={styles.shortcut} onPress={() => router.push(s.href)}>
-              <LXIconChip symbol={s.symbol} />
-              <Text style={styles.shortcutTitle}>{s.title}</Text>
-              <Text style={styles.shortcutCaption}>{s.caption}</Text>
-            </LXCard>
+        <View style={styles.hero}>
+          <View style={styles.heroBody}>
+            <Text style={styles.heroEyebrow}>CHAT · VOICE · VIDEO</Text>
+            <Text style={styles.heroTitle}>Talk to a verified advocate</Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/talk-to-lawyer')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}
+            >
+              <Text style={styles.heroCtaText}>Start consultation</Text>
+            </Pressable>
+          </View>
+
+          <CookieShape size={96} color={LX.surface}>
+            <Icon name="scales" size={44} color={LX.goldText} strokeWidth={1.8} />
+          </CookieShape>
+        </View>
+
+        <View style={styles.actions}>
+          {QUICK_ACTIONS.map((action) => (
+            <Pressable
+              key={action.key}
+              onPress={() => router.push(action.href)}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+            >
+              <TonalIcon icon={action.icon} size={48} tone={action.tone} iconSize={24} />
+              <Text style={styles.actionLabel}>{action.label}</Text>
+            </Pressable>
           ))}
         </View>
 
-        <View style={styles.section}>
-          <LXSectionHeader
-            title="Popular documents"
-            actionLabel="See all"
-            onAction={() => router.push('/(tabs)/documentation')}
-          />
-
+        <Section
+          title="Online advocates"
+          onSeeAll={() => router.push('/(tabs)/talk-to-lawyer')}
+        >
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.rail}
-            snapToInterval={274}
-            decelerationRate="fast"
           >
-            {services.map((s) => (
-              <LXCard
-                key={s.id}
-                style={styles.docCard}
-                onPress={() => router.push(`/(tabs)/documentation/${s.slug}` as Href)}
+            {rail.map((lawyer, i) => (
+              <Pressable
+                key={lawyer.id}
+                onPress={() => router.push(`/lawyer/${lawyer.id}` as Href)}
+                accessibilityRole="button"
+                accessibilityLabel={lawyer.name}
+                style={styles.railItem}
               >
-                <View style={styles.docTop}>
-                  <LXPill label="Documentation" />
-                  <SymbolView
-                    name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }}
-                    size={17}
-                    tintColor={LX.gold}
-                  />
+                <View>
+                  <CookieShape size={64} color={tonalColors(AVATAR_TONES[i % AVATAR_TONES.length]).bg}>
+                    <Text
+                      style={[
+                        styles.railInitials,
+                        { color: tonalColors(AVATAR_TONES[i % AVATAR_TONES.length]).fg },
+                      ]}
+                    >
+                      {lawyer.initials}
+                    </Text>
+                  </CookieShape>
+                  {lawyer.is_available_now && <View style={styles.onlineDot} />}
                 </View>
-
-                <Text style={styles.docTitle} numberOfLines={2}>
-                  {s.title}
+                <Text style={styles.railName} numberOfLines={1}>
+                  {shortName(lawyer.name)}
                 </Text>
-                <Text style={styles.docBody} numberOfLines={2}>
-                  {s.description}
-                </Text>
-
-                <View style={styles.divider} />
-
-                <Text style={styles.docStarts}>STARTS</Text>
-                <Text style={styles.docPrice}>{s.priceLine}</Text>
-              </LXCard>
+              </Pressable>
             ))}
           </ScrollView>
-        </View>
+        </Section>
 
-        <View style={styles.section}>
-          <LXSectionHeader
-            title="Popular lawyers"
-            actionLabel="See all"
-            onAction={() => router.push('/(tabs)/talk-to-lawyer')}
-          />
-
-          <View style={styles.lawyerList}>
-            {lawyers.map((l) => (
-              <LXCard
-                key={l.id}
-                style={styles.lawyerCard}
-                onPress={() => router.push(`/lawyer/${l.id}` as Href)}
-              >
-                <View style={styles.lawyerAvatar}>
-                  <Text style={styles.lawyerInitials}>
-                    {l.name
-                      .replace(/^Adv\.?\s*/i, '')
-                      .split(' ')
-                      .map((n) => n[0])
-                      .join('')
-                      .slice(0, 2)}
-                  </Text>
-                  {l.is_available_now && <View style={styles.online} />}
-                </View>
-
-                <View style={styles.lawyerBody}>
-                  <View style={styles.lawyerNameRow}>
-                    <Text style={styles.lawyerName} numberOfLines={1}>
-                      {l.name}
-                    </Text>
-                    <SymbolView
-                      name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }}
-                      size={14}
-                      tintColor={LX.gold}
-                    />
-                  </View>
-
-                  <Text style={styles.lawyerMeta} numberOfLines={1}>
-                    {l.practice_areas.slice(0, 2).join(' & ')} Law • {l.experience_years}+ yrs
-                  </Text>
-
-                  <View style={styles.lawyerStats}>
-                    <SymbolView
-                      name={{ ios: 'star.fill', android: 'star', web: 'star' }}
-                      size={13}
-                      tintColor={LX.gold}
-                    />
-                    <Text style={styles.rating}>{l.rating_avg.toFixed(1)}</Text>
-                    <Text style={styles.lawyerMeta}>({l.review_count} reviews)</Text>
-                    <Text style={styles.dot}>•</Text>
-                    <Text style={styles.rate}>₹{l.fee_video}/min</Text>
-                  </View>
-                </View>
-              </LXCard>
+        <Section
+          title="Popular documents"
+          onSeeAll={() => router.push('/(tabs)/documentation')}
+        >
+          <ListGroup>
+            {services.map((service, i) => (
+              <ListRow
+                key={service.id}
+                index={i}
+                total={services.length}
+                icon="document"
+                tone={DOC_TONES[i % DOC_TONES.length]}
+                title={service.title}
+                subtitle={service.tag}
+                onPress={() => router.push(`/(tabs)/documentation/${service.slug}` as Href)}
+              />
             ))}
-          </View>
-        </View>
+          </ListGroup>
+        </Section>
       </ScrollView>
     </View>
   );
 }
 
+function Section({
+  title,
+  onSeeAll,
+  children,
+}: {
+  title: string;
+  onSeeAll: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Pressable onPress={onSeeAll} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.seeAll}>See all</Text>
+        </Pressable>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** "Adv. Meera Rao" reads as "Adv. Meera" under a 72px avatar. */
+function shortName(name: string): string {
+  const [first, ...rest] = name.replace(/^Adv\.?\s*/i, '').split(' ');
+  return rest.length ? `Adv. ${first}` : name;
+}
+
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: LX.bg },
-  content: { paddingHorizontal: 18, paddingTop: 10, gap: 22 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 20 },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: { width: 42, height: 42, borderRadius: 12 },
-  greeting: { flex: 1, gap: 1 },
-  overline: { ...LXType.overline, color: LX.goldText },
-  welcome: { ...LXType.headline, color: LX.ink },
-  credit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 38,
-    paddingHorizontal: 12,
-    borderRadius: LXShape.full,
-    backgroundColor: LX.goldSofter,
-    borderWidth: 1,
-    borderColor: LX.goldSoft,
-  },
-  creditText: { ...LXType.label, fontSize: 14, color: LX.goldText },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: LX.surfaceSunken,
-    borderWidth: 1,
-    borderColor: LX.border,
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mark: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: LX.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { ...LXType.label, fontSize: 13, color: LX.ink },
+  markText: { fontSize: 16, fontWeight: '700', color: LX.onGold },
+  brandName: { ...LXType.title, color: LX.ink },
+  iconButton: {
+    width: 48,
+    height: 48,
+    borderRadius: LXShape.full,
+    backgroundColor: LX.surfaceHover,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconButtonPressed: { backgroundColor: LX.surfaceRaised },
+
+  intro: { gap: 4 },
+  headline: { ...LXType.headline, color: LX.ink },
+  subhead: { ...LXType.bodyMedium, color: LX.inkMuted },
 
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    height: 52,
-    paddingHorizontal: 18,
-    borderRadius: LXShape.full,
-    backgroundColor: LX.surfaceSunken,
-    borderWidth: 1,
-    borderColor: LX.border,
+    gap: 12,
+    height: 56,
+    paddingHorizontal: 16,
+    borderRadius: LXShape.xl,
+    backgroundColor: LX.surfaceRaised,
   },
-  searchInput: { flex: 1, ...LXType.body, color: LX.ink, padding: 0 },
+  searchPressed: { backgroundColor: LX.border },
+  searchText: { ...LXType.body, color: LX.inkMuted },
 
-  shortcuts: { flexDirection: 'row', gap: 11 },
-  shortcut: { flex: 1, alignItems: 'center', paddingVertical: 18, paddingHorizontal: 8, gap: 9 },
-  shortcutTitle: { ...LXType.titleSmall, color: LX.ink },
-  shortcutCaption: { ...LXType.bodySmall, fontSize: 12, color: LX.inkMuted, textAlign: 'center' },
-
-  section: { gap: 13 },
-  rail: { gap: 12, paddingRight: 4, paddingVertical: 3 },
-  docCard: { width: 262, padding: 16, gap: 9 },
-  docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  docTitle: { ...LXType.titleSmall, fontSize: 17, color: LX.ink },
-  docBody: { ...LXType.bodySmall, color: LX.inkMuted },
-  divider: { height: 1, backgroundColor: LX.border, marginVertical: 4 },
-  docStarts: { ...LXType.overline, fontSize: 10, color: LX.inkFaint },
-  docPrice: { ...LXType.title, fontSize: 19, color: LX.goldText },
-
-  lawyerList: { gap: 11 },
-  lawyerCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 14 },
-  lawyerAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: LX.goldSoft,
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 20,
+    borderRadius: LXShape.xl,
+    backgroundColor: LX.goldSofter,
+    overflow: 'hidden',
+  },
+  heroBody: { flex: 1, gap: 12, alignItems: 'flex-start' },
+  heroEyebrow: { ...LXType.labelSmall, color: LX.onGoldSofter },
+  heroTitle: { ...LXType.title, color: LX.onGoldSofter },
+  heroCta: {
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: LXShape.full,
+    backgroundColor: LX.gold,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lawyerInitials: { ...LXType.titleSmall, color: LX.goldText },
-  online: {
+  heroCtaPressed: { backgroundColor: LX.goldPressed },
+  heroCtaText: { ...LXType.label, color: LX.onGold },
+
+  actions: { flexDirection: 'row', gap: 12 },
+  action: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 4,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.surfaceSunken,
+  },
+  actionPressed: { backgroundColor: LX.surfaceHover },
+  actionLabel: { ...LXType.labelSmall, color: LX.ink, textAlign: 'center' },
+
+  section: { gap: 12 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionTitle: { ...LXType.title, color: LX.ink },
+  seeAll: { ...LXType.label, color: LX.goldText, paddingHorizontal: 12, paddingVertical: 10 },
+
+  rail: { gap: 16, paddingRight: 4 },
+  railItem: { width: 72, alignItems: 'center', gap: 8 },
+  railInitials: { fontSize: 22, fontWeight: '500' },
+  onlineDot: {
     position: 'absolute',
-    right: 1,
-    bottom: 1,
-    width: 13,
-    height: 13,
+    right: 2,
+    bottom: 2,
+    width: 14,
+    height: 14,
     borderRadius: 7,
     backgroundColor: LX.success,
     borderWidth: 2,
-    borderColor: LX.surface,
+    borderColor: LX.bg,
   },
-  lawyerBody: { flex: 1, gap: 3 },
-  lawyerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  lawyerName: { ...LXType.titleSmall, color: LX.ink, flexShrink: 1 },
-  lawyerMeta: { ...LXType.bodySmall, fontSize: 12.5, color: LX.inkMuted },
-  lawyerStats: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
-  rating: { ...LXType.label, fontSize: 12.5, color: LX.ink },
-  dot: { color: LX.inkFaint, fontSize: 12 },
-  rate: { ...LXType.label, fontSize: 12.5, color: LX.ink },
+  railName: { ...LXType.labelSmall, color: LX.ink },
 });

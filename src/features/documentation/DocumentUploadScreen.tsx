@@ -6,7 +6,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AppHeader, SafeScreenWrapper } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
-import { useHideTabBar } from '@shared/components/navigation/FloatingTabBar';
 import {
   getServiceBySlug,
   uploadServiceDoc,
@@ -34,7 +33,6 @@ interface Slot {
 export function DocumentUploadScreen() {
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/documentation');
-  useHideTabBar();
 
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const [service, setService] = useState<ServiceDetail | null>(null);

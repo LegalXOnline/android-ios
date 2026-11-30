@@ -12,7 +12,6 @@ import {
   PrimaryButton,
   SafeScreenWrapper,
 } from '@shared/components';
-import { useHideTabBar } from '@shared/components/navigation/FloatingTabBar';
 import { useAuth } from '@providers/AuthProvider';
 import { getServiceBySlug, type ServiceDetail } from '@services/services.service';
 import { Colors, FontSize, FontWeight, Layout, LX, LXShape, Shadows, Spacing, Typography } from '@theme';
@@ -23,7 +22,6 @@ import { getBillingOrder, setBillingOrder } from '../billing/billing.store';
 
 
 export function ServiceDetailScreen() {
-  useHideTabBar();
   const router = useRouter();
   const goBack = useGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();

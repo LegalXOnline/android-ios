@@ -15,7 +15,6 @@ import {
   SkeletonList,
   SecondaryButton,
 } from '@shared/components';
-import { useHideTabBar } from '@shared/components/navigation/FloatingTabBar';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -78,7 +77,6 @@ interface LawyerProfileScreenProps {
 }
 
 export function LawyerProfileScreen({ lawyerId }: LawyerProfileScreenProps) {
-  useHideTabBar();
   const router = useRouter();
   const goBack = useGoBack();
   const [selectedMode, setSelectedMode] = useState<ConsultationMode>('Video');

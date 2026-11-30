@@ -1,28 +1,22 @@
 /**
- * LawyerCard — Clean, Premium Marketplace Listing Card.
+ * LawyerCard — the directory listing card.
  *
- * Spec & Requirements:
- * - Avatar, Name, Rating (star + number + count), Experience, Inline Availability Dot.
- * - Max 2 Practice Areas as subtle tags.
- * - Max 2 Languages as plain text ("English, Hindi").
- * - Starting price line ("Starting from ₹X/min") + "View Profile" secondary CTA button.
- * - Top-right Favourite heart button.
- * - Web compliant: Sibling interactive elements to avoid nested HTML <button> errors.
+ * A white card on the warm ground with a hairline rather than a shadow, and
+ * the three ways to talk as one connected group. The buttons open the profile
+ * on that mode rather than starting a consultation from here: starting one
+ * holds credit, and nobody should be billed from a list row without first
+ * seeing the rate against their balance.
  */
-import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
-import { Avatar } from '../primitives/Avatar';
-import { SecondaryButton } from '../primitives/SecondaryButton';
+import { LX, LXShape, LXType } from '@theme';
+
+import { Badge } from '../primitives/Badge';
+import { ConnectedGroup, type ConnectedOption } from '../primitives/ConnectedGroup';
+import { CookieShape } from '../primitives/CookieShape';
+import { Icon } from '../primitives/Icon';
+import { tonalColors, type TonalTone } from '../primitives/TonalIcon';
 
 export interface LawyerCardData {
   id: string;
@@ -40,281 +34,135 @@ export interface LawyerCardData {
   is_available_now: boolean;
 }
 
+export type ConsultMode = 'chat' | 'voice' | 'video';
+
 export interface LawyerCardProps {
   lawyer: LawyerCardData;
   onPress: () => void;
   onFavouritePress: () => void;
+  /** Opens the profile with this mode already chosen. */
+  onModePress?: (mode: ConsultMode) => void;
   isFavourited?: boolean;
+  /** Tints the avatar; cycled by the list so neighbours differ. */
+  tone?: TonalTone;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
+
+const MODES: ConnectedOption<ConsultMode>[] = [
+  { value: 'chat', icon: 'chat' },
+  { value: 'voice', icon: 'phone' },
+  { value: 'video', icon: 'video' },
+];
 
 export const LawyerCard = memo(function LawyerCard({
   lawyer,
   onPress,
   onFavouritePress,
+  onModePress,
   isFavourited = false,
+  tone = 'gold',
   style,
   testID,
 }: LawyerCardProps) {
-  const initials = lawyer.name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2);
+  const initials =
+    lawyer.name
+      .replace(/^Adv\.?\s*/i, '')
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'LX';
 
-  // Maximum 2 practice areas & languages for clean listing view
-  const topPracticeAreas = lawyer.practice_areas.slice(0, 2);
-  const topLanguages = lawyer.languages.slice(0, 2).join(', ');
+  const avatar = tonalColors(tone);
+  const offline = !lawyer.is_available_now;
 
-  // Calculate lowest starting fee
-  const minFee = Math.min(lawyer.fee_chat, lawyer.fee_voice, lawyer.fee_video);
+  // The cheapest way in is what the card advertises; the profile breaks the
+  // three rates out.
+  const fromFee = Math.min(lawyer.fee_chat, lawyer.fee_voice, lawyer.fee_video);
 
   return (
-    <View style={[styles.card, style]}>
-      {/* ─── Main Card Body (Pressable) ─── */}
+    <View style={[styles.card, style]} testID={testID}>
       <Pressable
         onPress={onPress}
-        testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={`${lawyer.name}. ${lawyer.experience_years} years experience.`}
-        style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+        accessibilityLabel={`${lawyer.name}, view profile`}
+        style={styles.head}
       >
-        {/* Header Row: Avatar + Info */}
-        <View style={styles.headerRow}>
-          <Avatar
-            uri={lawyer.photo_url}
-            initials={initials}
-            size="md"
-            accessibilityLabel={`${lawyer.name} photo`}
-          />
+        <CookieShape size={56} color={avatar.bg}>
+          <Text style={[styles.initials, { color: avatar.fg }]}>{initials}</Text>
+        </CookieShape>
 
-          <View style={styles.headerInfo}>
-            <Text style={styles.name} numberOfLines={1}>
-              {lawyer.name}
-            </Text>
+        <View style={styles.identity}>
+          <Text style={styles.name} numberOfLines={1}>
+            {lawyer.name}
+          </Text>
+          <Text style={styles.areas} numberOfLines={1}>
+            {lawyer.practice_areas.slice(0, 2).join(' · ')}
+          </Text>
 
-            {/* Rating, Experience & Availability Inline */}
-            <View style={styles.metaRow}>
-              <View style={styles.ratingRow}>
-                <SymbolView
-                  name={{ ios: 'star.fill', android: 'star', web: 'star' }}
-                  size={13}
-                  tintColor={Colors.primary}
-                />
-                <Text style={styles.ratingText}>{lawyer.rating_avg.toFixed(1)}</Text>
-                <Text style={styles.reviewCount}>({lawyer.review_count})</Text>
-              </View>
-
-              <Text style={styles.dotSeparator}>•</Text>
-
-              <Text style={styles.experience}>{lawyer.experience_years} yrs exp</Text>
-
-              {lawyer.is_available_now && (
-                <>
-                  <Text style={styles.dotSeparator}>•</Text>
-                  <View style={styles.availableBadgeInline}>
-                    <View style={styles.availableDot} />
-                    <Text style={styles.availableText}>Available</Text>
-                  </View>
-                </>
-              )}
-            </View>
-          </View>
-        </View>
-
-        {/* Practice Area Subtle Tags (Max 2) */}
-        {topPracticeAreas.length > 0 && (
-          <View style={styles.tagsRow}>
-            {topPracticeAreas.map((area) => (
-              <View key={area} style={styles.subtleTag}>
-                <Text style={styles.subtleTagText}>{area}</Text>
-              </View>
+          <View style={styles.badges}>
+            <Badge label={offline ? 'Offline' : 'Online'} variant={offline ? 'offline' : 'online'} />
+            {lawyer.languages.slice(0, 2).map((language) => (
+              <Badge key={language} label={language} variant="tonal" />
             ))}
           </View>
-        )}
-
-        {/* Languages Plain Text Line (Max 2) */}
-        {topLanguages.length > 0 && (
-          <Text style={styles.languagesText} numberOfLines={1}>
-            Speaks: {topLanguages}
-          </Text>
-        )}
+        </View>
       </Pressable>
 
-      {/* Divider */}
-      <View style={styles.divider} />
-
-      {/* ─── Footer Section: Price & View Profile Button ─── */}
-      <View style={styles.footerRow}>
-        <View style={styles.priceBox}>
-          <Text style={styles.priceLabel}>Starting from</Text>
-          <Text style={styles.priceValue}>₹{minFee}/min</Text>
-        </View>
-
-        <SecondaryButton
-          label="View Profile"
-          onPress={onPress}
-          style={styles.viewProfileButton}
-          testID={`view-profile-${lawyer.id}`}
-        />
-      </View>
-
-      {/* ─── Top-Right Favourite Button (Sibling Pressable) ─── */}
       <Pressable
         onPress={onFavouritePress}
         accessibilityRole="button"
-        accessibilityLabel={isFavourited ? 'Remove from favourites' : 'Add to favourites'}
-        accessibilityState={{ selected: isFavourited }}
-        style={({ pressed }) => [styles.favouriteButton, pressed && styles.pressed]}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityLabel={`${isFavourited ? 'Remove' : 'Save'} ${lawyer.name}`}
+        hitSlop={6}
+        style={styles.save}
       >
-        <SymbolView
-          name={
-            isFavourited
-              ? { ios: 'heart.fill', android: 'favorite', web: 'favorite' }
-              : { ios: 'heart', android: 'favorite_border', web: 'favorite_border' }
-          }
-          size={20}
-          tintColor={isFavourited ? Colors.danger : Colors.textSecondary}
-        />
+        <Icon name="heart" size={24} color={isFavourited ? LX.danger : LX.inkMuted} />
       </Pressable>
+
+      <View style={styles.foot}>
+        <View style={styles.fee}>
+          <Text style={styles.feeAmount}>₹{fromFee}</Text>
+          <Text style={styles.feeUnit}>/min</Text>
+        </View>
+
+        <ConnectedGroup
+          variant="compact"
+          options={offline ? MODES.map((m) => ({ ...m, disabled: true })) : MODES}
+          onChange={(mode) => onModePress?.(mode)}
+          accessibilityLabelFor={(option) => `${option.value} with ${lawyer.name}`}
+        />
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    position: 'relative',
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radii.card,
+    backgroundColor: LX.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.card,
+    borderColor: LX.border,
+    borderRadius: LXShape.lg,
+    padding: 16,
+    gap: 12,
   },
-  cardBody: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  pressed: {
-    opacity: 0.88,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  headerInfo: {
-    flex: 1,
-    gap: 3,
-    paddingRight: Spacing.xl,
-  },
-  name: {
-    ...Typography.h2,
-    fontSize: FontSize.h2,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  ratingText: {
-    fontSize: FontSize.label,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  reviewCount: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  dotSeparator: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  experience: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  availableBadgeInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  availableDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.success,
-  },
-  availableText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.success,
-    fontWeight: FontWeight.medium,
-  },
-  favouriteButton: {
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingRight: 48 },
+  initials: { fontSize: 19, fontWeight: '500' },
+  identity: { flex: 1, gap: 2, minWidth: 0 },
+  name: { ...LXType.sectionTitle, color: LX.ink },
+  areas: { ...LXType.bodySmall, color: LX.inkMuted },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  save: {
     position: 'absolute',
-    top: Spacing.md,
-    right: Spacing.md,
-    zIndex: 1,
+    top: 16,
+    right: 16,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-    marginTop: 2,
-  },
-  subtleTag: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.sm,
-    paddingHorizontal: Spacing.xs + 2,
-    paddingVertical: 3,
-  },
-  subtleTagText: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.medium,
-    color: Colors.ink,
-  },
-  languagesText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-  },
-  priceBox: {
-    gap: 1,
-  },
-  priceLabel: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  priceValue: {
-    ...Typography.price,
-    fontSize: FontSize.body,
-    color: Colors.primary,
-  },
-  viewProfileButton: {
-    minWidth: 110,
-    height: 36,
-  },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  fee: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
+  feeAmount: { ...LXType.title, color: LX.ink },
+  feeUnit: { ...LXType.bodySmall, color: LX.inkMuted },
 });

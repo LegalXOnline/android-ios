@@ -4,7 +4,7 @@ import { usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TAB_BAR_HEIGHT } from './navigation/FloatingTabBar';
+import { NAV_BAR_HEIGHT } from './navigation/NavBar';
 
 /**
  * Floating WhatsApp contact button, matching the website's.
@@ -52,7 +52,7 @@ export function WhatsAppButton() {
   };
 
   const raised = RAISED_PREFIXES.some((p) => pathname?.startsWith(p));
-  const bottom = insets.bottom + (raised ? TAB_BAR_HEIGHT + 34 : TAB_BAR_HEIGHT + 22);
+  const bottom = insets.bottom + (raised ? NAV_BAR_HEIGHT + 34 : NAV_BAR_HEIGHT + 22);
 
   return (
     <View style={[styles.wrap, { bottom }]} pointerEvents="box-none">

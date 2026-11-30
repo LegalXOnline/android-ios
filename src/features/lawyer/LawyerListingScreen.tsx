@@ -1,37 +1,49 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View, Text, TouchableOpacity, type ListRenderItem } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ListRenderItem,
+} from 'react-native';
 
 import {
-  AppHeader,
   EmptyState,
   ErrorState,
+  Icon,
   LawyerCard,
   SafeScreenWrapper,
-  SearchBar,
   SkeletonList,
-  FilterModal,
+  type ConsultMode,
   type LawyerCardData,
+  type TonalTone,
 } from '@shared/components';
-import {
-  useTabBarAutoHide,
-  useTabBarInset,
-} from '@shared/components/navigation/FloatingTabBar';
-import { SymbolView } from 'expo-symbols';
-import { Colors, Layout, Spacing, Typography, Radii } from '@theme';
+import { LX, LXShape, LXType } from '@theme';
 
-import {
-  getLawyers,
-  toListRow,
-  type LawyerListRow,
-} from '@services/lawyers.service';
+import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 
 type LawyerSort = 'rating' | 'experience' | 'price_low' | 'price_high';
 type LawyerCategory = string;
 
+/** Cycled over the list so two cards in view never share an avatar tint. */
+const AVATAR_TONES: TonalTone[] = ['gold', 'green', 'blue', 'amber'];
+
+const SORT_LABELS: Record<LawyerSort, string> = {
+  rating: 'Online first',
+  experience: 'Most experienced',
+  price_low: 'Lowest fee',
+  price_high: 'Highest fee',
+};
+
+/** Tapping the sort control walks this order rather than opening a sheet. */
+const SORT_CYCLE: LawyerSort[] = ['rating', 'experience', 'price_low'];
+
 export function LawyerListingScreen() {
-  const { onScroll } = useTabBarAutoHide();
-  const bottomInset = useTabBarInset();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<LawyerCategory>('All');
@@ -66,13 +78,12 @@ export function LawyerListingScreen() {
       cancelled = true;
     };
   }, [attempt]);
-  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
 
   // Derived, so a chip never promises a practice area nobody covers.
   const categories = useMemo<LawyerCategory[]>(() => {
     const seen = new Set<string>();
     for (const l of lawyers) for (const a of l.practice_areas) seen.add(a);
-    return ['All', ...[...seen].sort()];
+    return [...seen].sort();
   }, [lawyers]);
 
   const filteredLawyers = useMemo(() => {
@@ -81,7 +92,7 @@ export function LawyerListingScreen() {
 
       if (selectedCategory !== 'All') {
         const matchesCategory = lawyer.practice_areas.some(
-          (area) => area.toLowerCase() === selectedCategory.toLowerCase()
+          (area) => area.toLowerCase() === selectedCategory.toLowerCase(),
         );
         if (!matchesCategory) return false;
       }
@@ -100,7 +111,12 @@ export function LawyerListingScreen() {
     });
 
     if (sortOption === 'rating') {
-      list = [...list].sort((a, b) => b.rating_avg - a.rating_avg);
+      // "Online first" is what the control says, so availability leads and
+      // rating only breaks the tie.
+      list = [...list].sort(
+        (a, b) =>
+          Number(b.is_available_now) - Number(a.is_available_now) || b.rating_avg - a.rating_avg,
+      );
     } else if (sortOption === 'experience') {
       list = [...list].sort((a, b) => b.experience_years - a.experience_years);
     } else if (sortOption === 'price_low') {
@@ -112,64 +128,105 @@ export function LawyerListingScreen() {
     return list;
   }, [lawyers, searchQuery, selectedCategory, sortOption, isOnlineOnly]);
 
-  const handleLawyerPress = useCallback(
-    (lawyerId: string) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      router.push(`/lawyer/${lawyerId}` as any);
+  const openProfile = useCallback(
+    (lawyerId: string, mode?: ConsultMode) => {
+      router.push({
+        pathname: '/lawyer/[id]',
+        params: mode ? { id: lawyerId, mode } : { id: lawyerId },
+      } as Href);
     },
-    [router]
+    [router],
   );
 
   const handleToggleFavourite = useCallback((lawyerId: string) => {
     setFavouriteIds((prev) => {
       const next = new Set(prev);
-      if (next.has(lawyerId)) {
-        next.delete(lawyerId);
-      } else {
-        next.add(lawyerId);
-      }
+      if (next.has(lawyerId)) next.delete(lawyerId);
+      else next.add(lawyerId);
       return next;
     });
   }, []);
 
-  const renderHeader = () => (
-    <View style={styles.headerContent}>
-      <SearchBar
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        onClear={() => setSearchQuery('')}
-        testID="lawyer-search-bar"
-      />
+  const cycleSort = () =>
+    setSortOption((current) => {
+      const i = SORT_CYCLE.indexOf(current);
+      return SORT_CYCLE[(i + 1) % SORT_CYCLE.length];
+    });
 
-      <View style={styles.filterRow}>
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <Text style={styles.title}>Talk to a lawyer</Text>
+
+      <View style={styles.search}>
+        <Icon name="search" size={24} color={LX.inkMuted} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search by name or practice area"
+          placeholderTextColor={LX.inkMuted}
+          accessibilityLabel="Search advocates"
+          style={styles.searchInput}
+          returnKeyType="search"
+        />
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filters}
+      >
+        <FilterChip
+          label="Online now"
+          selected={isOnlineOnly}
+          showCheck
+          onPress={() => setIsOnlineOnly((on) => !on)}
+        />
+        {categories.map((category) => (
+          <FilterChip
+            key={category}
+            label={category}
+            selected={selectedCategory === category}
+            onPress={() =>
+              setSelectedCategory((current) => (current === category ? 'All' : category))
+            }
+          />
+        ))}
+      </ScrollView>
+
+      <View style={styles.resultRow}>
         <Text style={styles.resultCount}>
-          <Text style={{ fontWeight: '600', color: Colors.ink }}>{filteredLawyers.length}</Text> lawyers
+          {filteredLawyers.length} verified {filteredLawyers.length === 1 ? 'advocate' : 'advocates'}
         </Text>
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setIsFilterModalVisible(true)}>
-          <SymbolView name={{ ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' }} size={16} tintColor={Colors.textSecondary as any} />
-          <Text style={styles.filterBtnText}>Filters</Text>
-        </TouchableOpacity>
+        <Pressable
+          onPress={cycleSort}
+          accessibilityRole="button"
+          accessibilityLabel={`Sort: ${SORT_LABELS[sortOption]}. Tap to change.`}
+          style={styles.sort}
+        >
+          <Text style={styles.sortText}>{SORT_LABELS[sortOption]}</Text>
+          <Icon name="sort" size={20} color={LX.goldText} />
+        </Pressable>
       </View>
     </View>
   );
 
   const renderItem: ListRenderItem<LawyerListRow> = useCallback(
-    ({ item }) => (
+    ({ item, index }) => (
       <LawyerCard
         lawyer={item as LawyerCardData}
-        onPress={() => handleLawyerPress(item.id)}
+        tone={AVATAR_TONES[index % AVATAR_TONES.length]}
+        onPress={() => openProfile(item.id)}
+        onModePress={(mode) => openProfile(item.id, mode)}
         onFavouritePress={() => handleToggleFavourite(item.id)}
         isFavourited={favouriteIds.has(item.id)}
         testID={`lawyer-card-${item.id}`}
       />
     ),
-    [favouriteIds, handleLawyerPress, handleToggleFavourite]
+    [favouriteIds, openProfile, handleToggleFavourite],
   );
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Talk to Lawyer" />
-
       {isLoading ? (
         <View style={styles.skeletonPadding}>
           <SkeletonList count={3} />
@@ -190,7 +247,7 @@ export function LawyerListingScreen() {
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
-          contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset }]}
+          contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           refreshControl={
             <RefreshControl
@@ -199,100 +256,107 @@ export function LawyerListingScreen() {
                 setRefreshing(true);
                 setAttempt((n) => n + 1);
               }}
-              tintColor={Colors.primary}
-              colors={[Colors.primary]}
+              tintColor={LX.goldText}
+              colors={[LX.goldText]}
             />
           }
           ListEmptyComponent={
             <EmptyState
-              title="No Lawyers Found"
+              title="No advocates found"
               description={`No advocate matches "${searchQuery || selectedCategory}". Try clearing your filters.`}
-              symbol={{ ios: 'person.crop.circle.badge.questionmark', android: 'person_search', web: 'person_search' }}
-              actionLabel="Reset Filters"
+              symbol={{
+                ios: 'person.crop.circle.badge.questionmark',
+                android: 'person_search',
+                web: 'person_search',
+              }}
+              actionLabel="Reset filters"
               onActionPress={() => {
                 setSearchQuery('');
                 setSelectedCategory('All');
+                setIsOnlineOnly(false);
                 setSortOption('rating');
               }}
             />
           }
           showsVerticalScrollIndicator={false}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
         />
       )}
-
-      <FilterModal
-        visible={isFilterModalVisible}
-        onClose={() => setIsFilterModalVisible(false)}
-        sections={[
-          {
-            type: 'toggle',
-            isToggled: isOnlineOnly,
-            onToggle: setIsOnlineOnly,
-            options: [{ label: 'Online now only', value: 'online' }],
-          },
-          {
-            title: 'SORT BY',
-            type: 'radio',
-            selectedValue: sortOption,
-            onSelect: (val) => setSortOption(val as LawyerSort),
-            options: [
-              { label: 'Top Rated', value: 'rating' },
-              { label: 'Most Experienced', value: 'experience' },
-              { label: 'Lowest Fee', value: 'price_low' },
-            ],
-          },
-          {
-            title: 'PRACTICE AREA',
-            type: 'radio',
-            selectedValue: selectedCategory,
-            onSelect: (val) => setSelectedCategory(val as LawyerCategory),
-            options: categories.map((cat) => ({ label: cat, value: cat })),
-          },
-        ]}
-      />
     </SafeScreenWrapper>
   );
 }
 
+function FilterChip({
+  label,
+  selected,
+  showCheck = false,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  showCheck?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      style={[styles.chip, selected ? styles.chipOn : styles.chipOff]}
+    >
+      {showCheck && selected && <Icon name="check" size={18} color={LX.onGoldSoft} />}
+      <Text style={[styles.chipText, selected && styles.chipTextOn]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  listContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-  },
-  skeletonPadding: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingTop: Spacing.md,
-  },
-  headerContent: {
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: Spacing.xs,
-  },
-  resultCount: {
-    ...Typography.body,
-    color: Colors.textSecondary,
-  },
-  filterBtn: {
+  listContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  skeletonPadding: { paddingHorizontal: 20, paddingTop: 24 },
+
+  header: { gap: 16, paddingTop: 24, paddingBottom: 16 },
+  title: { ...LXType.display, color: LX.ink },
+
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    gap: 12,
+    height: 56,
+    paddingHorizontal: 16,
+    borderRadius: LXShape.xl,
+    backgroundColor: LX.surfaceRaised,
+  },
+  searchInput: { flex: 1, minWidth: 0, ...LXType.body, color: LX.ink, padding: 0 },
+
+  // Bleeds past the screen padding so the row reads as scrollable.
+  filters: { gap: 8, paddingRight: 20 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: LXShape.chip,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.sm,
   },
-  filterBtnText: {
-    ...Typography.body,
-    color: Colors.textSecondary,
+  chipOn: { backgroundColor: LX.goldSoft, borderColor: LX.goldSoft },
+  chipOff: { backgroundColor: 'transparent', borderColor: LX.borderStrong },
+  chipText: { ...LXType.label, color: LX.inkMuted },
+  chipTextOn: { color: LX.onGoldSoft },
+
+  resultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  resultCount: { ...LXType.bodyMedium, color: LX.inkMuted },
+  sort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingLeft: 12,
+    paddingRight: 4,
   },
-  separator: {
-    height: Spacing.md,
-  },
+  sortText: { ...LXType.label, color: LX.goldText },
+
+  separator: { height: 12 },
 });

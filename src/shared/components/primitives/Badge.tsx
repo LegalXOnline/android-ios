@@ -1,20 +1,27 @@
 /**
- * Badge — Small semantic status pill.
+ * Badge — the small status chip used on lawyer cards and profiles.
  *
- * Used for: "Verified" badge on lawyer cards, payment status,
- * pending/success/error states on Transactions (04_Design_System §2).
- *
- * Variants map to the semantic color tokens from the design system:
- * - success → #1D9E75
- * - warning → #F2A623
- * - danger  → #D85A30
- * - default → ink / surface
+ * Tonal container plus its own on-colour, 24 high with an 8px corner. The
+ * variants used to carry invented tints (#E8F8F3 and friends) that belonged to
+ * no palette; each one is now a generated container pair.
  */
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Radii, Spacing } from '@theme';
+import { LX, LXShape, LXType, M3 } from '@theme';
 
-export type BadgeVariant = 'success' | 'warning' | 'danger' | 'default';
+import { Icon, type IconName } from './Icon';
+
+export type BadgeVariant =
+  | 'online'
+  | 'offline'
+  | 'tonal'
+  | 'verified'
+  | 'info'
+  /** Semantic names, kept because status is computed in several screens. */
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'default';
 
 interface BadgeProps {
   label: string;
@@ -22,28 +29,26 @@ interface BadgeProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const BG_COLOR: Record<BadgeVariant, string> = {
-  success: '#E8F8F3', // light tint of success
-  warning: '#FEF5E7', // light tint of warning
-  danger: '#FAEAE4',  // light tint of danger
-  default: Colors.border,
+const TONES: Record<BadgeVariant, { bg: string; fg: string; dot?: boolean; icon?: IconName }> = {
+  online: { bg: LX.successSoft, fg: LX.onSuccessSoft, dot: true },
+  offline: { bg: LX.border, fg: LX.inkMuted, dot: true },
+  tonal: { bg: LX.goldSoft, fg: LX.onGoldSoft },
+  verified: { bg: LX.successSoft, fg: LX.onSuccessSoft, icon: 'shieldCheck' },
+  info: { bg: LX.infoSoft, fg: LX.onInfoSoft },
+  success: { bg: LX.successSoft, fg: LX.onSuccessSoft },
+  warning: { bg: M3.warningContainer, fg: M3.onWarningContainer },
+  danger: { bg: LX.dangerSoft, fg: LX.onDangerSoft },
+  default: { bg: LX.goldSoft, fg: LX.onGoldSoft },
 };
 
-const TEXT_COLOR: Record<BadgeVariant, string> = {
-  success: Colors.success,
-  warning: Colors.warning,
-  danger: Colors.danger,
-  default: Colors.ink,
-};
+export function Badge({ label, variant = 'tonal', style }: BadgeProps) {
+  const tone = TONES[variant];
 
-export function Badge({ label, variant = 'default', style }: BadgeProps) {
   return (
-    <View
-      style={[styles.base, { backgroundColor: BG_COLOR[variant] }, style]}
-      accessibilityLabel={label}
-      accessible
-    >
-      <Text style={[styles.label, { color: TEXT_COLOR[variant] }]}>
+    <View style={[styles.base, { backgroundColor: tone.bg }, style]} accessibilityLabel={label} accessible>
+      {tone.dot && <View style={[styles.dot, { backgroundColor: tone.fg }]} />}
+      {tone.icon && <Icon name={tone.icon} size={14} color={tone.fg} strokeWidth={2.2} />}
+      <Text style={[styles.label, { color: tone.fg }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -52,14 +57,14 @@ export function Badge({ label, variant = 'default', style }: BadgeProps) {
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: Radii.pill,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs / 2, // 2px vertical
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 24,
+    paddingHorizontal: 8,
+    borderRadius: LXShape.xs,
     alignSelf: 'flex-start',
   },
-  label: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.medium,
-    lineHeight: 16,
-  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  label: { ...LXType.labelSmall },
 });

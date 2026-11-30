@@ -13,10 +13,6 @@ import {
   SkeletonList,
   FilterModal,
 } from '@shared/components';
-import {
-  useTabBarAutoHide,
-  useTabBarInset,
-} from '@shared/components/navigation/FloatingTabBar';
 import { SymbolView } from 'expo-symbols';
 import { Colors, Layout, LX, LXShape, Spacing, Typography } from '@theme';
 import { TouchableOpacity, Text } from 'react-native';
@@ -59,8 +55,6 @@ function HowItWorksBanner() {
 }
 
 export function DocumentationListScreen() {
-  const { onScroll } = useTabBarAutoHide();
-  const bottomInset = useTabBarInset();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<DocCategory>('All');
@@ -197,7 +191,7 @@ export function DocumentationListScreen() {
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
-          contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset }]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           refreshControl={
             <RefreshControl
@@ -221,7 +215,6 @@ export function DocumentationListScreen() {
             />
           }
           showsVerticalScrollIndicator={false}
-          onScroll={onScroll}
           scrollEventThrottle={16}
         />
       )}
