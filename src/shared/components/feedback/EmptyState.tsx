@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Spacing, Typography } from '@theme';
 
 import { SecondaryButton } from '../primitives/SecondaryButton';
 
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
     borderWidth: 1,
     borderColor: Colors.border,
     alignItems: 'center',

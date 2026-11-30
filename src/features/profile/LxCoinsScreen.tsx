@@ -10,7 +10,7 @@ import {
   PrimaryButton,
   SafeScreenWrapper,
 } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
 import { getWalletBalance, toCoins, type WalletSummary } from '@services/profile.service';
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   card: {
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.goldSofter,
     borderWidth: 1.5,
     borderColor: Colors.primary,
     borderRadius: Radii.card,

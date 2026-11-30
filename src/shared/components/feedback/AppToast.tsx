@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, FontSize, FontWeight, Radii, Shadows, Spacing } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Radii, Shadows, Spacing } from '@theme';
 
 export type ToastVariant = 'success' | 'info' | 'error';
 
@@ -68,7 +68,7 @@ export function AppToast({
       case 'success':
       default:
         return {
-          bg: '#FEFCF5',
+          bg: LX.surfaceSunken,
           border: Colors.primary,
           iconColor: Colors.primary,
           icon: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' } as const,

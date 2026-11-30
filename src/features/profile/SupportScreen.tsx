@@ -15,7 +15,7 @@ import {
   SecondaryButton,
   type BadgeVariant,
 } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import {
   getTickets, openTicket, replyToTicket, type SupportTicket,
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     maxWidth: '85%',
   },
   msgUser: {
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
     borderWidth: 1,
     borderColor: Colors.primary,
     alignSelf: 'flex-end',

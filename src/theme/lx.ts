@@ -1,67 +1,88 @@
 import { Platform } from 'react-native';
 
+import { M3, TypeScale } from './md3';
+
 /**
- * The app's surface language, Material 3 Expressive over the LegalX palette.
+ * The app's surface language — the names the screens actually import.
  *
- * The generated M3 roles in ./md3 stay the reference for colour relationships;
- * this is the warm surface set the product actually sits on, plus the shape and
- * type steps the expressive spec asks for. Every foreground here clears WCAG AA
- * against the background it is used on.
+ * Every value here is a role from ./md3 rather than a hex of its own. It used
+ * to be a second hand-written palette, which is how the app ended up rendering
+ * three different creams at once: #FBF7F0 here, #FBF9F6 from M3, and #FEFCF5
+ * typed straight into thirteen screens.
  */
 export const LX = {
-  // Surfaces — warm, not the neutral grey of a stock M3 light scheme.
-  bg: '#FBF7F0',
-  surface: '#FFFFFF',
-  surfaceSunken: '#F4EEE4',
-  surfaceHover: '#F7F2E9',
-  border: '#EBE4D8',
-  borderStrong: '#DDD3C2',
+  // Surfaces
+  bg: M3.surface,
+  surface: M3.surfaceContainerLowest,
+  surfaceSunken: M3.surfaceContainerLow,
+  surfaceHover: M3.surfaceContainer,
+  surfaceRaised: M3.surfaceContainerHigh,
+  border: M3.surfaceContainerHighest,
+  borderStrong: M3.outlineVariant,
 
   // Text
-  ink: '#1A1815',
-  inkMuted: '#6F6A61',
-  inkFaint: '#948F85',
-  onDark: '#FBF7F0',
+  ink: M3.onSurface,
+  inkMuted: M3.onSurfaceVariant,
+  inkFaint: M3.outline,
+  onDark: M3.inverseOnSurface,
 
   // Brand gold. Dark ink on the fill reads at 7.8:1; goldText is the version
   // that survives on a light background, where the fill itself is only 2.1:1.
-  gold: '#D4A91F',
+  gold: M3.brand,
   goldPressed: '#BE9619',
-  goldSoft: '#FBECC4',
-  goldSofter: '#FDF6E3',
-  onGold: '#1A1815',
-  goldText: '#8A6A00',
+  goldSoft: M3.secondaryContainer,
+  goldSofter: M3.primaryContainer,
+  onGold: M3.onBrand,
+  goldText: M3.primary,
+  onGoldSoft: M3.onSecondaryContainer,
+  onGoldSofter: M3.onPrimaryContainer,
 
-  // The floating navigation bar and anything else inverted.
-  dark: '#22201C',
-  darkSoft: '#332F29',
+  // Inverted surfaces — the selected segment, snackbars.
+  dark: M3.inverseSurface,
+  darkSoft: '#4A4640',
 
-  success: '#146B4F',
-  successSoft: '#DDF3E9',
-  danger: '#B3261E',
-  dangerSoft: '#FCEDEC',
-  info: '#1B4D8F',
-  infoSoft: '#E4EDFA',
+  success: M3.success,
+  successSoft: M3.successContainer,
+  onSuccessSoft: M3.onSuccessContainer,
+  danger: M3.error,
+  dangerSoft: M3.errorContainer,
+  onDangerSoft: M3.onErrorContainer,
+  info: M3.info,
+  infoSoft: M3.infoContainer,
+  onInfoSoft: M3.onInfoContainer,
+  nature: M3.tertiary,
+  natureSoft: M3.tertiaryContainer,
+  onNatureSoft: M3.onTertiaryContainer,
 } as const;
 
-/** Expressive shape scale — larger corners than baseline M3. */
+/**
+ * Expressive shape scale.
+ *
+ * `groupInner` and `rowInner` are the small corners a connected group turns
+ * towards its neighbours — the shape is what tells you two controls belong
+ * together, so they are tokens rather than numbers typed per screen.
+ */
 export const LXShape = {
+  rowInner: 4,
+  groupInner: 6,
   xs: 8,
+  chip: 10,
   sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 26,
+  md: 20,
+  lg: 24,
+  xl: 28,
   xxl: 32,
   full: 999,
 } as const;
 
 export const LXSpace = {
-  xs: 6,
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
-  xxl: 32,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
 } as const;
 
 export const LXFont = {
@@ -74,18 +95,26 @@ export const LXFont = {
 } as const;
 
 /**
- * Expressive type scale. Display and headline carry the emphasized weight the
- * spec calls for; body and label stay regular so the contrast means something.
+ * Type scale, mapped onto the M3 steps in ./md3.
+ *
+ * These were custom sizes with negative letter-spacing, which put every screen
+ * a step or two off the design and made headings fight the body copy.
  */
 export const LXType = {
-  display:      { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.8 },
-  headline:     { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.5 },
-  title:        { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.3 },
-  titleSmall:   { fontSize: 16, lineHeight: 22, fontWeight: '700', letterSpacing: -0.1 },
-  body:         { fontSize: 15, lineHeight: 22, fontWeight: '400' },
-  bodySmall:    { fontSize: 13, lineHeight: 19, fontWeight: '400' },
-  label:        { fontSize: 13, lineHeight: 17, fontWeight: '600' },
-  overline:     { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8 },
+  display: TypeScale.headlineLargeEmphasized,
+  headline: TypeScale.headlineMediumEmphasized,
+  headlineSmall: TypeScale.headlineSmallEmphasized,
+  title: TypeScale.titleLargeEmphasized,
+  /** Section headings inside a screen. */
+  sectionTitle: TypeScale.titleMediumEmphasized,
+  /** A list row's own name — 500, so it sits under a heading, not beside it. */
+  titleSmall: TypeScale.titleMedium,
+  body: TypeScale.bodyLarge,
+  bodyMedium: TypeScale.bodyMedium,
+  bodySmall: TypeScale.bodySmall,
+  label: TypeScale.labelLarge,
+  labelSmall: TypeScale.labelMedium,
+  overline: TypeScale.labelMedium,
 } as const;
 
 /** Soft, warm elevation. A grey shadow on a cream ground reads as dirt. */

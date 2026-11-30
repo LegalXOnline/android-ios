@@ -7,7 +7,7 @@ import {
   AppHeader,
   SafeScreenWrapper,
 } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { useAuth } from '@providers/AuthProvider';
 import { submitApplication } from '@services/orders.service';
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
   },
   bannerCard: {
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
     borderWidth: 1.5,
     borderColor: Colors.primary,
     borderRadius: Radii.card,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   methodCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
   },
   pressed: {
     opacity: 0.85,

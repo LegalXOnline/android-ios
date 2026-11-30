@@ -16,7 +16,7 @@ import {
   SecondaryButton,
 } from '@shared/components';
 import { useHideTabBar } from '@shared/components/navigation/FloatingTabBar';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
 import { StickyBottomCTA } from '../billing/components/StickyBottomCTA';
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
   },
   modeCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
   },
   pressed: {
     opacity: 0.85,

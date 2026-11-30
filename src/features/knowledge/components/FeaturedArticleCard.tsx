@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@shared/components';
-import { Colors, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
 import type { ArticlePayload } from '../knowledge.placeholder';
 
 interface FeaturedArticleCardProps {
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   },
   heroPlaceholder: {
     height: 130,
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
     alignItems: 'center',

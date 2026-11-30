@@ -11,7 +11,7 @@ import {
   SecondaryButton,
   type BadgeVariant,
 } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing } from '@theme';
+import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing } from '@theme';
 import { getNotifications } from '@services/profile.service';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   cardUnread: {
     borderColor: Colors.primary,
-    backgroundColor: '#FEFCF5',
+    backgroundColor: LX.surfaceSunken,
   },
   cardHeader: {
     flexDirection: 'row',

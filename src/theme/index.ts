@@ -9,7 +9,7 @@
  */
 
 import { M3, TypeScale, Shape, Elevation, Motion, StateLayer } from './md3';
-import { LX } from './lx';
+import { LX, LXShape } from './lx';
 
 // ─── Colors (04_Design_System.md §2) ─────────────────────────────────────────
 
@@ -48,7 +48,12 @@ export const Colors = {
   danger: LX.danger,
 
   /** Pending states. */
-  warning: '#8A5100',
+  warning: M3.warning,
+
+  /** Tonal container behind an icon or chip, with its own foreground. */
+  surfaceSunken: LX.surfaceSunken,
+  tonal: LX.goldSoft,
+  onTonal: LX.onGoldSoft,
 } as const;
 
 export type ColorToken = keyof typeof Colors;
@@ -64,38 +69,41 @@ export const FontFamily = {
   sans: undefined, // undefined = RN default (Roboto / SF Pro)
 } as const;
 
+/** Sizes are the M3 steps, so these agree with LXType instead of sitting a
+ *  step or two off it. */
 export const FontSize = {
   /** Onboarding / empty states only */
-  display: 28,
+  display: TypeScale.headlineMedium.fontSize,
   /** Screen titles (e.g. "GST Registration") */
-  h1: 22,
+  h1: TypeScale.titleLarge.fontSize,
   /** Section headers (Key Details, FAQ, etc.) */
-  h2: 18,
+  h2: TypeScale.titleMedium.fontSize,
   /** Paragraph content, descriptions */
-  body: 15,
+  body: TypeScale.bodyLarge.fontSize,
   /** Metadata, timestamps, helper text */
-  bodySmall: 13,
+  bodySmall: TypeScale.bodySmall.fontSize,
   /** Form field labels, chip text */
-  label: 13,
+  label: TypeScale.labelMedium.fontSize,
   /** Price display — always paired with primary accent */
-  price: 20,
+  price: TypeScale.titleLarge.fontSize,
 } as const;
 
 export const FontWeight = {
   regular: '400' as const,
   medium: '500' as const,
   semibold: '600' as const,
+  bold: '700' as const,
 } as const;
 
 /** Typography presets — use these instead of raw font values. */
 export const Typography = {
-  display: { fontSize: FontSize.display, fontWeight: FontWeight.semibold },
-  h1: { fontSize: FontSize.h1, fontWeight: FontWeight.semibold },
-  h2: { fontSize: FontSize.h2, fontWeight: FontWeight.medium },
-  body: { fontSize: FontSize.body, fontWeight: FontWeight.regular },
-  bodySmall: { fontSize: FontSize.bodySmall, fontWeight: FontWeight.regular },
-  label: { fontSize: FontSize.label, fontWeight: FontWeight.medium },
-  price: { fontSize: FontSize.price, fontWeight: FontWeight.semibold },
+  display: TypeScale.headlineMediumEmphasized,
+  h1: TypeScale.titleLargeEmphasized,
+  h2: TypeScale.titleMediumEmphasized,
+  body: TypeScale.bodyMedium,
+  bodySmall: TypeScale.bodySmall,
+  label: TypeScale.labelMedium,
+  price: TypeScale.titleLargeEmphasized,
 } as const;
 
 // ─── Spacing (04_Design_System.md §4) ─────────────────────────────────────────
@@ -135,13 +143,15 @@ export const Layout = {
 
 export const Radii = {
   /** Cards */
-  card: 12,
-  /** Buttons */
-  button: 8,
+  card: LXShape.md,
+  /** Buttons — expressive buttons are pills, not rounded rectangles. */
+  button: LXShape.full,
   /** Chips / pills / practice-area tags */
-  pill: 999,
+  pill: LXShape.full,
+  /** Badges and status chips */
+  badge: LXShape.xs,
   /** Small elements */
-  sm: 4,
+  sm: LXShape.rowInner,
 } as const;
 
 // ─── Shadows ──────────────────────────────────────────────────────────────────
