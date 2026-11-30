@@ -1,7 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,6 +10,7 @@ import {
   View,
   type ListRenderItem,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import {
   EmptyState,
@@ -24,6 +24,7 @@ import {
   type TonalTone,
 } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
+import { entering, reorder } from '@/theme/motion';
 
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 
@@ -212,15 +213,17 @@ export function LawyerListingScreen() {
 
   const renderItem: ListRenderItem<LawyerListRow> = useCallback(
     ({ item, index }) => (
-      <LawyerCard
-        lawyer={item as LawyerCardData}
-        tone={AVATAR_TONES[index % AVATAR_TONES.length]}
-        onPress={() => openProfile(item.id)}
-        onModePress={(mode) => openProfile(item.id, mode)}
-        onFavouritePress={() => handleToggleFavourite(item.id)}
-        isFavourited={favouriteIds.has(item.id)}
-        testID={`lawyer-card-${item.id}`}
-      />
+      <Animated.View entering={entering(index)}>
+        <LawyerCard
+          lawyer={item as LawyerCardData}
+          tone={AVATAR_TONES[index % AVATAR_TONES.length]}
+          onPress={() => openProfile(item.id)}
+          onModePress={(mode) => openProfile(item.id, mode)}
+          onFavouritePress={() => handleToggleFavourite(item.id)}
+          isFavourited={favouriteIds.has(item.id)}
+          testID={`lawyer-card-${item.id}`}
+        />
+      </Animated.View>
     ),
     [favouriteIds, openProfile, handleToggleFavourite],
   );
@@ -242,9 +245,10 @@ export function LawyerListingScreen() {
           }}
         />
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={filteredLawyers}
           renderItem={renderItem}
+          itemLayoutAnimation={reorder}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
           contentContainerStyle={styles.listContent}

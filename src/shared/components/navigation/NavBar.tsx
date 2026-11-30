@@ -8,14 +8,23 @@
  * floated, every screen had to reserve space for it by hand and most got the
  * number wrong.
  *
- * Selection is an indicator behind the icon, so the row never reflows.
+ * Selection is an indicator behind the icon, so the row never reflows. It
+ * grows into place on the UI thread, which is why the tab change still looks
+ * right while the screen behind it is still fetching.
  */
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs/types';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useDerivedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@shared/components/primitives/Icon';
 import { LX, LXType } from '@theme';
+import { Spring } from '@/theme/motion';
 
 const ICONS: Record<string, IconName> = {
   index: 'home',
@@ -40,41 +49,86 @@ export function NavBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: 16 + insets.bottom }]}>
       {state.routes.map((route, index) => {
-        const focused = state.index === index;
         const icon = ICONS[route.name];
         if (!icon) return null;
-        const label = LABELS[route.name] ?? route.name;
-
-        const press = () => {
-          const event = navigation.emit({
-            type: 'tabPress',
-            target: route.key,
-            canPreventDefault: true,
-          });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-        };
 
         return (
-          <Pressable
+          <NavItem
             key={route.key}
-            onPress={press}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={label}
-            style={styles.item}
-          >
-            <View style={[styles.indicator, focused && styles.indicatorOn]}>
-              <Icon name={icon} size={24} color={focused ? LX.onGoldSoft : LX.inkMuted} />
-            </View>
-            <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
+            icon={icon}
+            label={LABELS[route.name] ?? route.name}
+            focused={state.index === index}
+            onPress={() => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (state.index !== index && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            }}
+          />
         );
       })}
     </View>
   );
 }
+
+function NavItem({
+  icon,
+  label,
+  focused,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  focused: boolean;
+  onPress: () => void;
+}) {
+  // One driver for the whole item, so the pill, the icon and the label can
+  // never land a frame apart.
+  const progress = useDerivedValue(() => withSpring(focused ? 1 : 0, Spring.spatial), [focused]);
+
+  const pill = useAnimatedStyle(() => ({
+    transform: [{ scaleX: 0.6 + progress.value * 0.4 }],
+    opacity: progress.value,
+  }));
+
+  // Two icons stacked and cross-faded. react-native-svg takes a plain colour
+  // prop, so animating the tint would mean reading the value back on the JS
+  // thread every frame; opacity stays on the UI thread.
+  const restIcon = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
+  const activeIcon = useAnimatedStyle(() => ({ opacity: progress.value }));
+
+  const labelTint = useAnimatedStyle(() => ({
+    color: interpolateColor(progress.value, [0, 1], [LX.inkMuted, LX.ink]),
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={label}
+      style={styles.item}
+    >
+      <View style={styles.indicatorSlot}>
+        <Animated.View style={[styles.pill, pill]} />
+        <Animated.View style={[styles.icon, restIcon]}>
+          <Icon name={icon} size={24} color={LX.inkMuted} />
+        </Animated.View>
+        <Animated.View style={[styles.icon, activeIcon]}>
+          <Icon name={icon} size={24} color={LX.onGoldSoft} />
+        </Animated.View>
+      </View>
+      <Animated.Text style={[styles.label, labelTint]} numberOfLines={1}>
+        {label}
+      </Animated.Text>
+    </Pressable>
+  );
+}
+
 
 const styles = StyleSheet.create({
   bar: {
@@ -84,14 +138,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   item: { flex: 1, alignItems: 'center', gap: 4 },
-  indicator: {
+  indicatorSlot: {
     width: 64,
     height: 32,
-    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  indicatorOn: { backgroundColor: LX.goldSoft },
-  label: { ...LXType.labelSmall, color: LX.inkMuted },
-  labelOn: { color: LX.ink },
+  pill: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 16,
+    backgroundColor: LX.goldSoft,
+  },
+  icon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  label: { ...LXType.labelSmall },
 });

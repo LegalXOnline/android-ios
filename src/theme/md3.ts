@@ -292,14 +292,22 @@ export const Shape = {
   full: 9999,
 } as const;
 
-/** Expressive motion is spring-based. Values feed Animated.spring directly. */
+/**
+ * Expressive motion is spring-based.
+ *
+ * The spec publishes these as damping *ratios* — 0.9 is slightly bouncy, 1.0
+ * settles without overshoot. Both Animated.spring and Reanimated's withSpring
+ * read `damping` as an absolute coefficient, so passing 0.9 there is close to
+ * undamped and rings for seconds. The field is named for what the number is,
+ * and theme/motion.ts is what feeds it to Reanimated.
+ */
 export const Motion = {
-  spatialFast:      { damping: 0.9, stiffness: 1400, mass: 1 },
-  spatialDefault:   { damping: 0.9, stiffness: 700, mass: 1 },
-  spatialSlow:      { damping: 0.9, stiffness: 300, mass: 1 },
-  effectsFast:      { damping: 1, stiffness: 3800, mass: 1 },
-  effectsDefault:   { damping: 1, stiffness: 1600, mass: 1 },
-  effectsSlow:      { damping: 1, stiffness: 800, mass: 1 },
+  spatialFast:      { dampingRatio: 0.9, stiffness: 1400, mass: 1 },
+  spatialDefault:   { dampingRatio: 0.9, stiffness: 700, mass: 1 },
+  spatialSlow:      { dampingRatio: 0.9, stiffness: 300, mass: 1 },
+  effectsFast:      { dampingRatio: 1, stiffness: 3800, mass: 1 },
+  effectsDefault:   { dampingRatio: 1, stiffness: 1600, mass: 1 },
+  effectsSlow:      { dampingRatio: 1, stiffness: 800, mass: 1 },
 } as const;
 
 /** Opacity of the state layer drawn over a component. */

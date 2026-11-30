@@ -17,5 +17,6 @@ export { TonalIcon, tonalColors } from './TonalIcon';
 export type { TonalTone } from './TonalIcon';
 export { ListGroup, ListRow, groupRadius } from './ListGroup';
 export type { ListRowProps } from './ListGroup';
+export { SpringPressable } from './Pressable';
 export { ConnectedGroup } from './ConnectedGroup';
 export type { ConnectedOption } from './ConnectedGroup';

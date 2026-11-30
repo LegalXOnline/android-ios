@@ -14,6 +14,7 @@ export {
   ListRow,
   groupRadius,
   ConnectedGroup,
+  SpringPressable,
 } from './primitives';
 export type { BadgeVariant, IconName, TonalTone, ListRowProps, ConnectedOption } from './primitives';
 

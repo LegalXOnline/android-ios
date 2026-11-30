@@ -1,6 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useIdentity } from '@providers/ProfileProvider';
@@ -15,6 +16,7 @@ import {
   type TonalTone,
 } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
+import { entering } from '@/theme/motion';
 
 import { getServices, type ServiceCard as ServiceCardData } from '@services/services.service';
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
@@ -109,14 +111,14 @@ export function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.intro}>
+        <Animated.View entering={entering(0)} style={styles.intro}>
           <Text style={styles.headline}>
             {identity.firstName ? `Legal help, ${identity.firstName}` : 'Legal help, when you need it'}
           </Text>
           <Text style={styles.subhead}>
             Talk to a verified advocate, order documents, or learn your rights in plain language.
           </Text>
-        </View>
+        </Animated.View>
 
         <Pressable
           onPress={() => router.push('/(tabs)/talk-to-lawyer')}
@@ -128,7 +130,7 @@ export function HomeScreen() {
           <Text style={styles.searchText}>Search advocates, documents, guides</Text>
         </Pressable>
 
-        <View style={styles.hero}>
+        <Animated.View entering={entering(1)} style={styles.hero}>
           <View style={styles.heroBody}>
             <Text style={styles.heroEyebrow}>CHAT · VOICE · VIDEO</Text>
             <Text style={styles.heroTitle}>Talk to a verified advocate</Text>
@@ -144,9 +146,9 @@ export function HomeScreen() {
           <CookieShape size={96} color={LX.surface}>
             <Icon name="scales" size={44} color={LX.goldText} strokeWidth={1.8} />
           </CookieShape>
-        </View>
+        </Animated.View>
 
-        <View style={styles.actions}>
+        <Animated.View entering={entering(2)} style={styles.actions}>
           {QUICK_ACTIONS.map((action) => (
             <Pressable
               key={action.key}
@@ -159,7 +161,7 @@ export function HomeScreen() {
               <Text style={styles.actionLabel}>{action.label}</Text>
             </Pressable>
           ))}
-        </View>
+        </Animated.View>
 
         <Section
           title="Online advocates"

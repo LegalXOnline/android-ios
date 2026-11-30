@@ -31,6 +31,14 @@ export default function RootLayout() {
           // Without this the navigator's own background shows through during a
           // push, which is a white flash on every transition.
           contentStyle: { backgroundColor: LX.bg },
+          // Driven by react-native-screens, so the transition runs in the
+          // platform's own animator rather than over the bridge — nothing the
+          // JS thread is doing can stutter it.
+          animation: 'slide_from_right',
+          animationDuration: 280,
+          // Android's predictive back is off in app.json, so the gesture is
+          // what lets a pushed screen still be swiped away.
+          gestureEnabled: true,
         }}
       >
         {/* Authenticated tab navigator */}

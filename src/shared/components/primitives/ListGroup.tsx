@@ -7,11 +7,12 @@
  * each row's.
  */
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { LX, LXShape, LXType } from '@theme';
 
 import { Icon, type IconName } from './Icon';
+import { SpringPressable } from './Pressable';
 import { TonalIcon, type TonalTone } from './TonalIcon';
 
 const GAP = 2;
@@ -85,14 +86,16 @@ export function ListRow({
   if (!onPress) return <View style={[styles.row, radius]}>{body}</View>;
 
   return (
-    <Pressable
+    <SpringPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      style={({ pressed }) => [styles.row, radius, pressed && styles.pressed]}
+      // A full-width row sinking 3% looks like the screen moved; 1% is enough.
+      scaleTo={0.99}
+      style={[styles.row, radius]}
     >
       {body}
-    </Pressable>
+    </SpringPressable>
   );
 }
 
@@ -106,7 +109,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     backgroundColor: LX.surfaceSunken,
   },
-  pressed: { backgroundColor: LX.surfaceRaised },
   text: { flex: 1, minWidth: 0 },
   title: { ...LXType.titleSmall },
   subtitle: { ...LXType.bodySmall, color: LX.inkMuted },
