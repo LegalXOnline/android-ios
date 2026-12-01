@@ -18,15 +18,15 @@ export {
 } from './primitives';
 export type { BadgeVariant, IconName, TonalTone, ListRowProps, ConnectedOption } from './primitives';
 
-export { AppTextInput, SearchBar } from './form';
+export { AppTextInput } from './form';
 
-export { ServiceCard, LawyerCard, VideoCard, PriceCard } from './cards';
+export { ServiceCard, LawyerCard } from './cards';
 export type { ServiceCardProps, LawyerCardData, LawyerCardProps, ConsultMode } from './cards';
 
 export { FaqAccordion } from './content';
 export type { FaqItem } from './content';
 
-export { SectionHeader, AppHeader, SafeScreenWrapper, FilterModal } from './layout';
+export { AppHeader, SafeScreenWrapper } from './layout';
 
 export {
   LoadingIndicator,

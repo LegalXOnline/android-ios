@@ -1,66 +1,53 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View, type ListRenderItem } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ListRenderItem,
+} from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import {
-  AppHeader,
   EmptyState,
   ErrorState,
+  Icon,
   SafeScreenWrapper,
-  SearchBar,
-  SectionHeader,
   ServiceCard,
   SkeletonList,
-  FilterModal,
+  type TonalTone,
 } from '@shared/components';
-import { SymbolView } from 'expo-symbols';
-import { Colors, Layout, LX, LXShape, Spacing, Typography } from '@theme';
-import { TouchableOpacity, Text } from 'react-native';
+import { LX, LXShape, LXType } from '@theme';
+import { entering, reorder } from '@/theme/motion';
 
 import { getServices, type ServiceCard as ServiceCardData } from '@services/services.service';
 
-type DocCategory = 'All' | 'TAX & REGISTRATION' | 'CONTRACTS' | 'PROPERTY' | 'PERSONAL';
+import { HowItWorks } from './components/HowItWorks';
+
 type DocSort = 'default' | 'price_low' | 'price_high' | 'alphabetical';
 
-const CATEGORIES: DocCategory[] = [
-  'All',
-  'TAX & REGISTRATION',
-  'CONTRACTS',
-  'PROPERTY',
-  'PERSONAL',
-];
+/** Cycled over the list so two cards in view never share an icon tint. */
+const CARD_TONES: TonalTone[] = ['gold', 'green', 'blue', 'amber'];
 
-/**
- * The three steps an application actually takes. Replaces the video and
- * verification cards, which promised features the backend does not have.
- */
-function HowItWorksBanner() {
-  const steps = ['Fill the form', 'Upload documents', 'We take over'];
+const SORT_LABELS: Record<DocSort, string> = {
+  default: 'Most popular',
+  alphabetical: 'A to Z',
+  price_low: 'Lowest price',
+  price_high: 'Highest price',
+};
 
-  return (
-    <View style={styles.banner}>
-      {steps.map((label, i) => (
-        <View key={label} style={styles.bannerStep}>
-          <View style={styles.bannerNumber}>
-            <Text style={styles.bannerNumberText}>{i + 1}</Text>
-          </View>
-          <Text style={styles.bannerLabel} numberOfLines={2}>
-            {label}
-          </Text>
-          {i < steps.length - 1 && <View style={styles.bannerArrow} />}
-        </View>
-      ))}
-    </View>
-  );
-}
+/** Tapping the sort control walks this order rather than opening a sheet. */
+const SORT_CYCLE: DocSort[] = ['default', 'price_low', 'alphabetical'];
 
 export function DocumentationListScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<DocCategory>('All');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [sortOption, setSortOption] = useState<DocSort>('default');
-  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
-
   const [services, setServices] = useState<ServiceCardData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,30 +77,33 @@ export function DocumentationListScreen() {
     };
   }, [attempt]);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    setAttempt((n) => n + 1);
-  }, []);
-
   const retry = useCallback(() => {
     setIsLoading(true);
     setError(null);
     setAttempt((n) => n + 1);
   }, []);
 
+  // Derived from the catalogue, so a chip never promises a category that is
+  // empty. The list used to be hard-coded in five upper-case strings, which
+  // drifted the moment a service was added with a tag not among them.
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const s of services) if (s.tag) seen.add(s.tag);
+    return [...seen].sort();
+  }, [services]);
+
   const filteredServices = useMemo(() => {
     let list = services.filter((service) => {
-      if (selectedCategory !== 'All') {
-        if (service.tag.toUpperCase() !== selectedCategory) return false;
-      }
+      if (selectedCategory !== 'All' && service.tag !== selectedCategory) return false;
 
       if (searchQuery.trim().length > 0) {
         const q = searchQuery.toLowerCase();
-        const matchesTitle = service.title.toLowerCase().includes(q);
-        const matchesDesc = service.description.toLowerCase().includes(q);
-        const matchesTag = service.tag.toLowerCase().includes(q);
-        const matchesAct = service.legalAct.toLowerCase().includes(q);
-        return matchesTitle || matchesDesc || matchesTag || matchesAct;
+        return (
+          service.title.toLowerCase().includes(q) ||
+          service.description.toLowerCase().includes(q) ||
+          service.tag.toLowerCase().includes(q) ||
+          service.legalAct.toLowerCase().includes(q)
+        );
       }
 
       return true;
@@ -130,83 +120,122 @@ export function DocumentationListScreen() {
     return list;
   }, [services, searchQuery, selectedCategory, sortOption]);
 
-  const handleServicePress = (serviceId: string) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    router.push(`/(tabs)/documentation/${serviceId}` as any);
-  };
+  const cycleSort = () =>
+    setSortOption((current) => {
+      const i = SORT_CYCLE.indexOf(current);
+      return SORT_CYCLE[(i + 1) % SORT_CYCLE.length];
+    });
 
   const renderHeader = () => (
-    <View style={styles.headerContent}>
-      <SearchBar
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        onClear={() => setSearchQuery('')}
-      />
+    <View style={styles.header}>
+      <Text style={styles.title}>Legal documents</Text>
 
-      <View style={styles.filterRow}>
-        <Text style={styles.resultCount}>
-          <Text style={{ fontWeight: '600', color: Colors.ink }}>{filteredServices.length}</Text> services
-        </Text>
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setIsFilterModalVisible(true)}>
-          <SymbolView name={{ ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' }} size={16} tintColor={Colors.textSecondary as any} />
-          <Text style={styles.filterBtnText}>Filters</Text>
-        </TouchableOpacity>
+      <View style={styles.search}>
+        <Icon name="search" size={24} color={LX.inkMuted} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search by service or act"
+          placeholderTextColor={LX.inkMuted}
+          accessibilityLabel="Search document services"
+          style={styles.searchInput}
+          returnKeyType="search"
+        />
       </View>
 
-      <HowItWorksBanner />
+      {categories.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+        >
+          {categories.map((category) => {
+            const selected = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(selected ? 'All' : category)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={category}
+                style={[styles.chip, selected ? styles.chipOn : styles.chipOff]}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextOn]} numberOfLines={1}>
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
-      <SectionHeader
-        title={`All Legal Services (${filteredServices.length})`}
-        style={styles.sectionHeader}
-      />
+      <HowItWorks />
+
+      <View style={styles.resultRow}>
+        <Text style={styles.resultCount}>
+          {filteredServices.length} {filteredServices.length === 1 ? 'service' : 'services'}
+        </Text>
+        <Pressable
+          onPress={cycleSort}
+          accessibilityRole="button"
+          accessibilityLabel={`Sort: ${SORT_LABELS[sortOption]}. Tap to change.`}
+          style={styles.sort}
+        >
+          <Text style={styles.sortText}>{SORT_LABELS[sortOption]}</Text>
+          <Icon name="sort" size={20} color={LX.goldText} />
+        </Pressable>
+      </View>
     </View>
   );
 
-  const renderItem: ListRenderItem<ServiceCardData> = ({ item }) => (
-    <ServiceCard
-      title={item.title}
-      description={item.description}
-      priceLine={item.priceLine}
-      onPress={() => handleServicePress(item.slug)}
-      style={styles.serviceCard}
-    />
+  const renderItem: ListRenderItem<ServiceCardData> = ({ item, index }) => (
+    <Animated.View entering={entering(index)}>
+      <ServiceCard
+        title={item.title}
+        description={item.description}
+        priceLine={item.priceLine}
+        tag={item.tag}
+        tone={CARD_TONES[index % CARD_TONES.length]}
+        onPress={() => router.push(`/(tabs)/documentation/${item.slug}` as Href)}
+        testID={`service-card-${item.slug}`}
+      />
+    </Animated.View>
   );
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Documentation" />
       {isLoading ? (
         <View style={styles.skeletonPadding}>
           <SkeletonList count={4} />
         </View>
       ) : error ? (
-        <ErrorState
-          title="Could not load services"
-          description={error}
-          onRetry={retry}
-        />
+        <ErrorState title="Could not load services" description={error} onRetry={retry} />
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={filteredServices}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
-          contentContainerStyle={[styles.listContent, { paddingBottom: 24 }]}
+          itemLayoutAnimation={reorder}
+          contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={Colors.primary}
-              colors={[Colors.primary]}
+              onRefresh={() => {
+                setRefreshing(true);
+                setAttempt((n) => n + 1);
+              }}
+              tintColor={LX.goldText}
+              colors={[LX.goldText]}
             />
           }
           ListEmptyComponent={
             <EmptyState
-              title="No Services Found"
+              title="No services found"
               description={`No document service matches "${searchQuery || selectedCategory}".`}
               symbol={{ ios: 'doc.viewfinder.fill', android: 'search', web: 'search' }}
-              actionLabel="Reset Filters"
+              actionLabel="Reset filters"
               onActionPress={() => {
                 setSearchQuery('');
                 setSelectedCategory('All');
@@ -215,115 +244,55 @@ export function DocumentationListScreen() {
             />
           }
           showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
         />
       )}
-
-      <FilterModal
-        visible={isFilterModalVisible}
-        onClose={() => setIsFilterModalVisible(false)}
-        sections={[
-          {
-            title: 'SORT BY',
-            type: 'radio',
-            selectedValue: sortOption,
-            onSelect: (val) => setSortOption(val as DocSort),
-            options: [
-              { label: 'Default', value: 'default' },
-              { label: 'Price: Low → High', value: 'price_low' },
-            ],
-          },
-          {
-            title: 'CATEGORY',
-            type: 'radio',
-            selectedValue: selectedCategory,
-            onSelect: (val) => setSelectedCategory(val as DocCategory),
-            options: CATEGORIES.map((cat) => ({ label: cat === 'All' ? 'All Services' : cat, value: cat })),
-          },
-        ]}
-      />
     </SafeScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
+  listContent: { paddingHorizontal: 20, paddingBottom: 24 },
+  skeletonPadding: { paddingHorizontal: 20, paddingTop: 24 },
+
+  header: { gap: 16, paddingTop: 24, paddingBottom: 16 },
+  title: { ...LXType.display, color: LX.ink },
+
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: LX.surface,
-    borderRadius: LXShape.lg,
-    borderWidth: 1,
-    borderColor: LX.border,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.sm,
-    marginBottom: Spacing.md,
+    gap: 12,
+    height: 56,
+    paddingHorizontal: 16,
+    borderRadius: LXShape.xl,
+    backgroundColor: LX.surfaceRaised,
   },
-  bannerStep: { flex: 1, alignItems: 'center', gap: 6 },
-  bannerNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
+  searchInput: { flex: 1, minWidth: 0, ...LXType.body, color: LX.ink, padding: 0 },
+
+  // Bleeds past the screen padding so the row reads as scrollable.
+  filters: { gap: 8, paddingRight: 20 },
+  chip: {
     justifyContent: 'center',
-  },
-  bannerNumberText: { color: Colors.surfaceAlt, fontSize: 13, fontWeight: '700' },
-  bannerLabel: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    paddingHorizontal: 2,
-  },
-  bannerArrow: {
-    position: 'absolute',
-    right: -6,
-    top: 12,
-    width: 12,
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  listContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-  },
-  skeletonPadding: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingTop: Spacing.md,
-  },
-  headerContent: {
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: Spacing.xs,
-  },
-  resultCount: {
-    ...Typography.body,
-    color: Colors.textSecondary,
-  },
-  filterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: LXShape.chip,
     borderWidth: 1,
-    borderColor: LX.border,
-    borderRadius: LXShape.sm,
   },
-  filterBtnText: {
-    ...Typography.body,
-    color: Colors.textSecondary,
+  chipOn: { backgroundColor: LX.goldSoft, borderColor: LX.goldSoft },
+  chipOff: { backgroundColor: 'transparent', borderColor: LX.borderStrong },
+  chipText: { ...LXType.label, color: LX.inkMuted },
+  chipTextOn: { color: LX.onGoldSoft },
+
+  resultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  resultCount: { ...LXType.bodyMedium, color: LX.inkMuted },
+  sort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingLeft: 12,
+    paddingRight: 4,
   },
-  sectionHeader: {
-    paddingVertical: 0,
-  },
-  serviceCard: {
-    width: '100%',
-  },
-  separator: {
-    height: Spacing.md,
-  },
+  sortText: { ...LXType.label, color: LX.goldText },
+
+  separator: { height: 12 },
 });

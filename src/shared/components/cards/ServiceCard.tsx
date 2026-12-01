@@ -1,23 +1,18 @@
 /**
- * ServiceCard — Documentation list / Home "Popular Documents" card.
+ * ServiceCard — one document service in the catalogue.
  *
- * Rules (04_Design_System.md §5.1):
- * - Full-card tap target — NO CTA button on the list card itself.
- * - Tapping navigates to detail page (where Buy Now lives).
- * - Card radius 12px, card internal padding 16px (04_Design_System §4).
- * - Card-heavy screens use 20px horizontal padding — handled by parent screen.
+ * The whole card is the tap target; the price is the thing people scan for,
+ * so it sits on its own line in the title weight rather than inside the body
+ * copy. Buying happens on the detail page, not here.
  */
 import { memo } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Colors, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { LX, LXShape, LXType } from '@theme';
+
+import { Badge } from '../primitives/Badge';
+import { SpringPressable } from '../primitives/Pressable';
+import { TonalIcon, type TonalTone } from '../primitives/TonalIcon';
 
 export interface ServiceCardProps {
   title: string;
@@ -25,6 +20,10 @@ export interface ServiceCardProps {
   description: string;
   /** e.g. "From ₹499" */
   priceLine: string;
+  /** Category label — "Business", "Property". */
+  tag?: string;
+  /** Tints the icon; cycled by the list so neighbours differ. */
+  tone?: TonalTone;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -34,63 +33,54 @@ export const ServiceCard = memo(function ServiceCard({
   title,
   description,
   priceLine,
+  tag,
+  tone = 'gold',
   onPress,
   style,
   testID,
 }: ServiceCardProps) {
   return (
-    <Pressable
+    <SpringPressable
       onPress={onPress}
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${description}. ${priceLine}`}
-      style={({ pressed }) => [
-        styles.card,
-        pressed && styles.pressed,
-        style,
-      ]}
+      accessibilityLabel={`${title}, ${priceLine}`}
+      scaleTo={0.985}
+      style={[styles.card, style]}
     >
-      <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={2}>
-          {title}
-        </Text>
-        <Text style={styles.description} numberOfLines={2}>
-          {description}
-        </Text>
-        <Text style={styles.price}>
-          {priceLine}
-        </Text>
+      <View style={styles.head}>
+        <TonalIcon icon="document" size={48} tone={tone} iconSize={24} />
+        <View style={styles.text}>
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+          <Text style={styles.description} numberOfLines={2}>
+            {description}
+          </Text>
+        </View>
       </View>
-    </Pressable>
+
+      <View style={styles.foot}>
+        <Text style={styles.price}>{priceLine}</Text>
+        {tag ? <Badge label={tag} variant="tonal" /> : null}
+      </View>
+    </SpringPressable>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radii.card,
-    padding: Layout.cardPadding,
+    backgroundColor: LX.surface,
     borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.card,
+    borderColor: LX.border,
+    borderRadius: LXShape.lg,
+    padding: 16,
+    gap: 12,
   },
-  pressed: {
-    opacity: 0.85,
-  },
-  content: {
-    gap: Spacing.xs,
-  },
-  title: {
-    ...Typography.h2,
-    color: Colors.ink,
-  },
-  description: {
-    ...Typography.body,
-    color: Colors.textSecondary,
-  },
-  price: {
-    ...Typography.price,
-    color: Colors.primary,
-    marginTop: Spacing.xs,
-  },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  text: { flex: 1, gap: 2, minWidth: 0 },
+  title: { ...LXType.sectionTitle, color: LX.ink },
+  description: { ...LXType.bodySmall, color: LX.inkMuted },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  price: { ...LXType.title, color: LX.ink },
 });

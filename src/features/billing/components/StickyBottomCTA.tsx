@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@shared/components';
-import { Colors, Layout, Shadows, Spacing } from '@theme';
+import { LX, LXShape } from '@theme';
 
 interface StickyBottomCTAProps {
   label: string;
@@ -30,7 +30,7 @@ export function StickyBottomCTA({
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
+    <View style={[styles.bar, { paddingBottom: insets.bottom + 16 }]}>
       <PrimaryButton label={label} onPress={onPress} disabled={disabled} testID={testID} />
     </View>
   );
@@ -38,11 +38,13 @@ export function StickyBottomCTA({
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingTop: Spacing.md,
-    ...Shadows.card,
+    // The same docked bar the advocate and service pages use: a raised tonal
+    // surface with the screen's corner radius, rather than a white strip with
+    // a hairline and a shadow pretending to lift off the page.
+    backgroundColor: LX.surfaceSunken,
+    borderTopLeftRadius: LXShape.xl,
+    borderTopRightRadius: LXShape.xl,
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
 });
