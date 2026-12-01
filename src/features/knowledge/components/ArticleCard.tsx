@@ -45,11 +45,15 @@ export function ArticleCard({ article, onPress, onBookmarkToggle }: ArticleCardP
         <Pressable
           onPress={onBookmarkToggle}
           accessibilityRole="button"
-          accessibilityLabel="Bookmark article"
+          accessibilityLabel={article.isBookmarked ? 'Remove bookmark' : 'Bookmark article'}
           style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Icon name={article.isBookmarked ? "bookmark" : "bookmark"} size={18} color={article.isBookmarked ? Colors.primary : Colors.textSecondary} />
+          <Icon
+            name={article.isBookmarked ? 'bookmarkFilled' : 'bookmark'}
+            size={18}
+            color={article.isBookmarked ? Colors.primary : Colors.textSecondary}
+          />
         </Pressable>
       )}
     </View>

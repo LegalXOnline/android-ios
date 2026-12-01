@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { LX, LXType } from '@theme';
 
-import { Icon, type IconName } from '../primitives/Icon';
+import type { IconName } from '../primitives/Icon';
 import { SecondaryButton } from '../primitives/SecondaryButton';
 import { TonalIcon } from '../primitives/TonalIcon';
 
@@ -45,10 +45,6 @@ export function EmptyState({
   );
 }
 
-/** Kept separate so a caller can reuse the icon without the whole block. */
-export function EmptyIcon({ name }: { name: IconName }) {
-  return <Icon name={name} size={32} color={LX.onGoldSoft} />;
-}
 
 const styles = StyleSheet.create({
   container: {

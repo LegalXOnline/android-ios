@@ -86,15 +86,6 @@ export const LXShape = {
   full: 999,
 } as const;
 
-export const LXSpace = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-  xxxl: 32,
-} as const;
 
 export const LXFont = {
   serif: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' }),

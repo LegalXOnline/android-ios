@@ -1,5 +1,4 @@
 import { api, apiAssetUrl } from './api';
-import type { LawyerCardData } from '@shared/components';
 
 /**
  * The lawyer directory, from the same endpoint the website reads.
@@ -50,24 +49,6 @@ export interface ApiLawyer {
   achievements: string[];
   fees: ApiLawyerFee;
   reviews: ApiLawyerReview[];
-}
-
-/** The card shape the listing renders, keyed by slug rather than a row id. */
-export function toCardData(lawyer: ApiLawyer): LawyerCardData {
-  return {
-    id: lawyer.slug,
-    name: lawyer.name,
-    photo_url: apiAssetUrl(lawyer.avatarUrl),
-    experience_years: lawyer.experience,
-    rating_avg: lawyer.rating,
-    review_count: lawyer.reviewCount,
-    languages: lawyer.languages,
-    practice_areas: lawyer.specializations,
-    fee_chat: lawyer.fees.chat,
-    fee_voice: lawyer.fees.voice,
-    fee_video: lawyer.fees.video,
-    is_available_now: lawyer.online,
-  };
 }
 
 /**

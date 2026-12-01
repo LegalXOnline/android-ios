@@ -49,10 +49,6 @@ export function setBillingOrder(order: Partial<BillingOrderPayload>): void {
   currentBillingOrder = { ...currentBillingOrder, ...order };
 }
 
-export function resetBillingOrder(): void {
-  currentBillingOrder = { ...DEFAULT_BILLING_ORDER };
-}
-
 /**
  * The reference the server gave this order.
  *

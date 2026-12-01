@@ -21,6 +21,7 @@ import { LX, LXShape, LXType } from '@theme';
 
 import { getLawyerBySlug, toDetailRow, type LawyerDetailRow } from '@services/lawyers.service';
 import { getWalletBalance, toCoins } from '@services/profile.service';
+import { getSavedLawyers, saveLawyer, unsaveLawyer } from '@services/account.service';
 import { initiateConsultation, type ConsultationType } from '@services/consultations.service';
 
 /**
@@ -82,6 +83,21 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
     };
   }, []);
 
+  // Whether this advocate is already saved. The heart used to start empty
+  // every time, so saving one and coming back showed it unsaved.
+  useEffect(() => {
+    if (!lawyerId) return;
+    let cancelled = false;
+    getSavedLawyers()
+      .then((list) => {
+        if (!cancelled) setSaved(list.some((l) => l.slug === lawyerId));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [lawyerId]);
+
   useEffect(() => {
     if (!lawyerId) return;
     let cancelled = false;
@@ -125,6 +141,18 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
       </SafeScreenWrapper>
     );
   }
+
+  /** Local first, then written; reverted if the write fails. */
+  const toggleSaved = async () => {
+    const next = !saved;
+    setSaved(next);
+    try {
+      if (next) await saveLawyer(lawyerId);
+      else await unsaveLawyer(lawyerId);
+    } catch {
+      setSaved(!next);
+    }
+  };
 
   const initials =
     lawyer.name
@@ -199,7 +227,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
               <Icon name="chevronLeft" size={24} color={LX.ink} />
             </Pressable>
             <Pressable
-              onPress={() => setSaved((on) => !on)}
+              onPress={() => void toggleSaved()}
               accessibilityRole="button"
               accessibilityLabel={saved ? 'Remove saved advocate' : 'Save advocate'}
               style={styles.topButton}

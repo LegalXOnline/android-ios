@@ -1,4 +1,4 @@
-import type { Animated, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 /** What a feed needs to drive the screen's collapsing header. */
 export interface FeedScrollProps {
@@ -7,4 +7,3 @@ export interface FeedScrollProps {
   headerHeight: number;
 }
 
-export type ScrollValue = Animated.Value;

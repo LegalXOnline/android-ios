@@ -27,9 +27,6 @@
       "@providers/*": [
         "./src/providers/*"
       ],
-      "@utils/*": [
-        "./src/utils/*"
-      ],
       "@constants/*": [
         "./src/constants/*"
       ],

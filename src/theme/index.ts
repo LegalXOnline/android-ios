@@ -56,8 +56,6 @@ export const Colors = {
   onTonal: LX.onGoldSoft,
 } as const;
 
-export type ColorToken = keyof typeof Colors;
-
 // ─── Typography (04_Design_System.md §3) ──────────────────────────────────────
 
 /**

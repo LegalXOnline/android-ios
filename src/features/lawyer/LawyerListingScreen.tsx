@@ -27,6 +27,7 @@ import { LX, LXShape, LXType } from '@theme';
 import { entering, reorder } from '@/theme/motion';
 
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
+import { getSavedLawyers, saveLawyer, unsaveLawyer } from '@services/account.service';
 
 type LawyerSort = 'rating' | 'experience' | 'price_low' | 'price_high';
 type LawyerCategory = string;
@@ -56,6 +57,22 @@ export function LawyerListingScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  // What the account has already saved. Without this the heart started empty
+  // on every open, so an advocate saved yesterday looked unsaved today.
+  useEffect(() => {
+    let cancelled = false;
+    getSavedLawyers()
+      .then((saved) => {
+        if (!cancelled) setFavouriteIds(new Set(saved.map((l) => l.slug)));
+      })
+      // Signed out, or offline: the hearts stay empty rather than the screen
+      // failing over a secondary detail.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,13 +156,36 @@ export function LawyerListingScreen() {
     [router],
   );
 
-  const handleToggleFavourite = useCallback((lawyerId: string) => {
+  /**
+   * Flipped locally first, then persisted.
+   *
+   * Waiting on a round trip to fill in a heart reads as the tap not
+   * registering; if the write fails the heart goes back, which is the only
+   * honest thing to show.
+   */
+  const handleToggleFavourite = useCallback(async (lawyerId: string) => {
+    let nowSaved = false;
     setFavouriteIds((prev) => {
       const next = new Set(prev);
       if (next.has(lawyerId)) next.delete(lawyerId);
-      else next.add(lawyerId);
+      else {
+        next.add(lawyerId);
+        nowSaved = true;
+      }
       return next;
     });
+
+    try {
+      if (nowSaved) await saveLawyer(lawyerId);
+      else await unsaveLawyer(lawyerId);
+    } catch {
+      setFavouriteIds((prev) => {
+        const next = new Set(prev);
+        if (nowSaved) next.delete(lawyerId);
+        else next.add(lawyerId);
+        return next;
+      });
+    }
   }, []);
 
   const cycleSort = () =>
@@ -219,7 +259,7 @@ export function LawyerListingScreen() {
           tone={AVATAR_TONES[index % AVATAR_TONES.length]}
           onPress={() => openProfile(item.id)}
           onModePress={(mode) => openProfile(item.id, mode)}
-          onFavouritePress={() => handleToggleFavourite(item.id)}
+          onFavouritePress={() => void handleToggleFavourite(item.id)}
           isFavourited={favouriteIds.has(item.id)}
           testID={`lawyer-card-${item.id}`}
         />

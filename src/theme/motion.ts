@@ -11,12 +11,9 @@
  * it already ships rather than adding a layer for the sugar.
  */
 import {
-  FadeIn,
   FadeInDown,
-  FadeOut,
   LinearTransition,
   type WithSpringConfig,
-  type WithTimingConfig,
 } from 'react-native-reanimated';
 
 import { Motion } from './md3';
@@ -50,12 +47,6 @@ export const Spring = {
   effectFast: spring(Motion.effectsFast),
 } as const;
 
-/** The one duration for a plain cross-fade. */
-export const Timing = {
-  quick: { duration: 150 } satisfies WithTimingConfig,
-  standard: { duration: 250 } satisfies WithTimingConfig,
-} as const;
-
 /** How far a card travels as it arrives. Enough to read as motion, not a jump. */
 const RISE = 12;
 
@@ -74,9 +65,6 @@ export function entering(index = 0) {
     .withInitialValues({ transform: [{ translateY: RISE }] });
 }
 
-/** A section heading or a block with nothing to stagger against. */
-export const fadeIn = FadeIn.duration(Timing.standard.duration);
-export const fadeOut = FadeOut.duration(Timing.quick.duration);
 
 /**
  * Rows re-ordering under a filter.

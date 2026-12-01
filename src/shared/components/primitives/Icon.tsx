@@ -20,6 +20,7 @@ export type IconName =
   | 'bell'
   | 'heart'
   | 'bookmark'
+  | 'bookmarkFilled'
   | 'chevronRight'
   | 'chevronLeft'
   | 'arrowRight'
@@ -139,6 +140,9 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
           <Path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" {...stroke} />
           <Path d="M9 8h6M9 12h6" {...stroke} />
         </>
+      )}
+      {name === 'bookmarkFilled' && (
+        <Path d="M6 3h12v18l-6-4-6 4z" fill={color} stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" />
       )}
       {name === 'chevronRight' && <Path d="M9 5l7 7-7 7" {...stroke} />}
       {name === 'chevronLeft' && <Path d="M15 5l-7 7 7 7" {...stroke} />}

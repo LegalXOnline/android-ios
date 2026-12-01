@@ -83,10 +83,6 @@ export function endConsultation(consultationId: string) {
   return api<{ ok?: boolean }>(`/api/consultations/${consultationId}/end`, { method: 'POST' });
 }
 
-export function cancelConsultation(consultationId: string) {
-  return api<{ ok?: boolean }>(`/api/consultations/${consultationId}/cancel`, { method: 'PATCH' });
-}
-
 // ── Chat ────────────────────────────────────────────────────────────────────
 
 export interface ChatMessage {
