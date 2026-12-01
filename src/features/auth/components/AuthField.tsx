@@ -2,6 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 interface AuthFieldProps extends Omit<TextInputProps, 'style' | 'placeholder'> {
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   },
   field: {
     minHeight: 56,
-    borderRadius: 14,
+    borderRadius: LXShape.full,
     borderWidth: 1,
     paddingHorizontal: 16,
     flexDirection: 'row',

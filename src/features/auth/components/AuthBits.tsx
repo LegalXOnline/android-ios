@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 export function ErrorBanner({ message }: { message: string }) {
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
     backgroundColor: Auth.dangerSurface,
-    borderRadius: 12,
+    borderRadius: LXShape.md,
     padding: 13,
   },
   bannerText: { flex: 1, fontSize: 14, lineHeight: 20, color: Auth.danger },
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   box: {
     width: 21,
     height: 21,
-    borderRadius: 6,
+    borderRadius: LXShape.xs,
     borderWidth: 1.5,
     borderColor: Auth.fieldBorder,
     alignItems: 'center',

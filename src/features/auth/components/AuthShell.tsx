@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 const LOGO = require('../../../../assets/images/legalx-mark.png');
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   },
   barButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  logo: { width: 30, height: 30, borderRadius: 8 },
+  logo: { width: 30, height: 30, borderRadius: LXShape.sm },
   wordmark: {
     fontFamily: AuthFont.serif,
     fontSize: 21,
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: Auth.card,
-    borderRadius: 22,
+    borderRadius: LXShape.xl,
     borderWidth: 1,
     borderColor: Auth.cardBorder,
     padding: 20,

@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LXShape } from '@theme';
 import { Auth } from './tokens';
 
 interface AuthButtonProps {
@@ -44,7 +45,7 @@ export function AuthButton({ label, onPress, loading = false, disabled = false }
 const styles = StyleSheet.create({
   button: {
     height: 58,
-    borderRadius: 29,
+    borderRadius: LXShape.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -33,9 +33,6 @@
       "@constants/*": [
         "./src/constants/*"
       ],
-      "@hooks/*": [
-        "./src/hooks/*"
-      ],
       "@modules/*": [
         "./modules/*"
       ]

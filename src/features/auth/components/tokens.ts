@@ -1,42 +1,38 @@
-import { Platform } from 'react-native';
+import { LX, LXFont } from '@theme';
 
 /**
- * The auth flow runs on its own surface: a tinted page behind a white card,
- * rather than the flat app background. Everything here is measured against the
- * page or the card, and every pair clears WCAG AA.
+ * The auth flow's surface, mapped onto the app's.
+ *
+ * It used to carry its own blue-grey palette — a #F5F6FB page behind #EDF1FA
+ * fields — which made signing in look like a different product from the one
+ * you landed in. Signing in is the first thing anyone sees, so it is the last
+ * place the brand should be absent.
+ *
+ * The shape of the flow is unchanged: a tinted page behind a raised card.
+ * Only the colours now come from the design system.
  */
 export const Auth = {
-  page: '#F5F6FB',
-  card: '#FFFFFF',
-  cardBorder: '#E8EAF2',
-  field: '#EDF1FA',
-  fieldFocus: '#E2E8F7',
-  fieldBorder: '#DDE3F0',
+  page: LX.bg,
+  card: LX.surface,
+  cardBorder: LX.border,
+  field: LX.surfaceRaised,
+  fieldFocus: LX.goldSoft,
+  fieldBorder: LX.borderStrong,
 
-  ink: '#16181F',
-  muted: '#5A5F6E',
-  hint: '#8A8F9C',
+  ink: LX.ink,
+  muted: LX.inkMuted,
+  hint: LX.inkFaint,
 
   /** The brand gold, for fills. Dark ink on it reads at 7.8:1. */
-  gold: '#D4A91F',
-  onGold: '#16181F',
-  goldPressed: '#C09716',
-  /** Gold dark enough to read as text on the page — 4.7:1. */
-  goldText: '#8A6A00',
+  gold: LX.gold,
+  onGold: LX.onGold,
+  goldPressed: LX.goldPressed,
+  /** Gold dark enough to read as text on the page. */
+  goldText: LX.goldText,
 
-  danger: '#B3261E',
-  dangerSurface: '#FCEDEC',
+  danger: LX.danger,
+  dangerSurface: LX.dangerSoft,
+  onDangerSurface: LX.onDangerSoft,
 } as const;
 
-/**
- * System families only. Loading a typeface would cost more than the whole
- * JavaScript bundle.
- */
-export const AuthFont = {
-  serif: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' }),
-  mono: Platform.select({
-    ios: 'Menlo',
-    android: 'monospace',
-    default: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-  }),
-} as const;
+export const AuthFont = LXFont;
