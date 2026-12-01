@@ -14,8 +14,25 @@ config.resolver.blockList = [/(^|[/\\])\._[^/\\]*$/];
 // of that runs — so on web it resolves to an empty module instead.
 const nativeOnlyOnWeb = ['react-native-agora'];
 
+/**
+ * The Material Symbols font, dropped from the bundle.
+ *
+ * 962 KB of it shipped in every build for a glyph set nothing draws. Nothing
+ * here imports expo-symbols any more — the app has its own vector icons — but
+ * expo-router depends on it for NativeTabs' icon converter, so the font stays
+ * in the module graph and Metro bundles it.
+ *
+ * Safe only while no NativeTabs are used: the tab bar is a custom `tabBar` on
+ * the JS `Tabs` navigator, which never reaches the converter. Using NativeTabs
+ * later means dropping this line, not working around it.
+ */
+const DROPPED_FONTS = ['@expo-google-fonts/material-symbols'];
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === 'web' && nativeOnlyOnWeb.some((m) => moduleName.startsWith(m))) {
+    return { type: 'empty' };
+  }
+  if (DROPPED_FONTS.some((m) => moduleName === m || moduleName.startsWith(`${m}/`))) {
     return { type: 'empty' };
   }
   return context.resolveRequest(context, moduleName, platform);
