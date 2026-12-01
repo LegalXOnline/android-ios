@@ -1,16 +1,13 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   Chip,
   EmptyState,
   SafeScreenWrapper,
   SecondaryButton,
-  type BadgeVariant,
-} from '@shared/components';
+  type BadgeVariant, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing } from '@theme';
 import { getNotifications } from '@services/profile.service';
 import { useGoBack } from '@shared/hooks/useGoBack';
@@ -135,11 +132,7 @@ export function NotificationsScreen() {
             onPress={() => handleDeleteNotification(item.id)}
             style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
           >
-            <SymbolView
-              name={{ ios: 'trash.fill', android: 'delete', web: 'delete' }}
-              size={16}
-              tintColor={Colors.danger}
-            />
+            <Icon name="trash" size={16} color={Colors.danger} />
           </Pressable>
         </View>
       </View>

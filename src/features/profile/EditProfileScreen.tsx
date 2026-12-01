@@ -1,16 +1,13 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   AppTextInput,
   LoadingIndicator,
   PrimaryButton,
-  SafeScreenWrapper,
-} from '@shared/components';
+  SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -144,11 +141,7 @@ export function EditProfileScreen() {
             )}
 
             <View style={styles.avatarBadge}>
-              <SymbolView
-                name={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }}
-                size={14}
-                tintColor={Colors.surfaceAlt}
-              />
+              <Icon name="camera" size={14} color={Colors.surfaceAlt} />
             </View>
           </Pressable>
 

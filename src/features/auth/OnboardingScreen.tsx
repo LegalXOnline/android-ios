@@ -1,17 +1,17 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Auth, AuthButton, AuthFont } from './components';
+import { Icon } from '@shared/components';
 
 const LOGO = require('../../../assets/images/legalx-logo.png');
 
 const POINTS = [
-  { icon: { ios: 'checkmark.seal', android: 'verified', web: 'verified' }, text: 'Advocates verified against Bar Council enrolment' },
-  { icon: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }, text: 'Chat, voice or video — whichever suits the matter' },
-  { icon: { ios: 'clock', android: 'schedule', web: 'schedule' }, text: 'Charged by the minute, only for the time you use' },
+  { icon: 'shieldCheck' as const, text: 'Advocates verified against Bar Council enrolment' },
+  { icon: 'chat' as const, text: 'Chat, voice or video — whichever suits the matter' },
+  { icon: 'clock' as const, text: 'Charged by the minute, only for the time you use' },
 ] as const;
 
 export function OnboardingScreen() {
@@ -29,7 +29,7 @@ export function OnboardingScreen() {
         <View style={styles.points}>
           {POINTS.map((p) => (
             <View key={p.text} style={styles.point}>
-              <SymbolView name={p.icon} size={18} tintColor={Auth.goldText} />
+              <Icon name={p.icon} size={18} color={Auth.goldText} />
               <Text style={styles.pointText}>{p.text}</Text>
             </View>
           ))}

@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,12 +14,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getShort,
   shortCategoryLabel,
-  shortCategoryTone,
+  
   timeAgo,
   type LegalShort,
 } from '@services/knowledge.service';
 import { LXCard } from '@shared/components/lx';
-import { LX, LXShape, LXType } from '@theme';
+import { Icon } from '@shared/components';
+import { LX, LXShape, LXType, shortCategoryTone } from '@theme';
 
 export function UpdateDetailScreen({ slug }: { slug: string }) {
   const router = useRouter();
@@ -67,11 +67,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <TopBar onBack={back} />
         <View style={styles.state}>
-          <SymbolView
-            name={{ ios: 'wifi.exclamationmark', android: 'cloud_off', web: 'cloud_off' }}
-            size={30}
-            tintColor={LX.inkFaint}
-          />
+          <Icon name="wifiOff" size={30} color={LX.inkFaint} />
           <Text style={styles.stateTitle}>Could not open this</Text>
           <Text style={styles.stateBody}>
             {!slug ? 'That link is missing an update.' : (error ?? 'This update is no longer published.')}
@@ -112,11 +108,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
           </View>
           {actionable && (
             <View style={styles.actionTag}>
-              <SymbolView
-                name={{ ios: 'bolt.fill', android: 'bolt', web: 'bolt' }}
-                size={11}
-                tintColor={LX.goldText}
-              />
+              <Icon name="bolt" size={11} color={LX.goldText} />
               <Text style={styles.actionText}>ACT ON THIS</Text>
             </View>
           )}
@@ -169,11 +161,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
 
         {short.statute_reference && (
           <View style={styles.refRow}>
-            <SymbolView
-              name={{ ios: 'text.book.closed', android: 'gavel', web: 'gavel' }}
-              size={15}
-              tintColor={LX.goldText}
-            />
+            <Icon name="book" size={15} color={LX.goldText} />
             <Text style={styles.ref}>{short.statute_reference}</Text>
           </View>
         )}
@@ -184,11 +172,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
           accessibilityRole="button"
         >
           <Text style={styles.ctaText}>Talk to a lawyer about this</Text>
-          <SymbolView
-            name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-            size={17}
-            tintColor={LX.onGold}
-          />
+          <Icon name="arrowRight" size={17} color={LX.onGold} />
         </Pressable>
 
         {short.source_url && (
@@ -197,11 +181,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
             style={({ pressed }) => [styles.source, pressed && { backgroundColor: LX.surfaceHover }]}
             accessibilityRole="link"
           >
-            <SymbolView
-              name={{ ios: 'link', android: 'link', web: 'link' }}
-              size={16}
-              tintColor={LX.ink}
-            />
+            <Icon name="link" size={16} color={LX.ink} />
             <View style={styles.sourceText}>
               <Text style={styles.sourceTitle}>Read the original</Text>
               {short.source_name && (
@@ -210,11 +190,7 @@ export function UpdateDetailScreen({ slug }: { slug: string }) {
                 </Text>
               )}
             </View>
-            <SymbolView
-              name={{ ios: 'arrow.up.right', android: 'open_in_new', web: 'open_in_new' }}
-              size={15}
-              tintColor={LX.inkFaint}
-            />
+            <Icon name="externalLink" size={15} color={LX.inkFaint} />
           </Pressable>
         )}
 
@@ -237,11 +213,7 @@ function TopBar({ onBack }: { onBack: () => void }) {
         accessibilityLabel="Back"
         style={styles.backButton}
       >
-        <SymbolView
-          name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-          size={20}
-          tintColor={LX.ink}
-        />
+        <Icon name="chevronLeft" size={20} color={LX.ink} />
       </Pressable>
       <Text style={styles.topTitle}>Legal update</Text>
     </View>

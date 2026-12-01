@@ -1,7 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from '@shared/components';
+import { Badge, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
 import type { ArticlePayload } from '../knowledge.placeholder';
 
@@ -19,11 +18,7 @@ export function FeaturedArticleCard({ article, onPress }: FeaturedArticleCardPro
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.heroPlaceholder}>
-        <SymbolView
-          name={{ ios: 'doc.richtext.fill', android: 'article', web: 'article' }}
-          size={36}
-          tintColor={Colors.primary}
-        />
+        <Icon name="document" size={36} color={Colors.primary} />
         <View style={styles.featuredBadge}>
           <Text style={styles.featuredText}>FEATURED ARTICLE</Text>
         </View>

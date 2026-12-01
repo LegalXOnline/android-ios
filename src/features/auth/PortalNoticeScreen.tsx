@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@providers/AuthProvider';
+import { Icon } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
 
 const WEB_PORTAL = 'https://legalxonline.com';
@@ -33,11 +33,7 @@ export function PortalNoticeScreen({ role }: { role: 'lawyer' | 'admin' }) {
     <View style={[styles.screen, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 32 }]}>
       <View style={styles.body}>
         <View style={styles.icon}>
-          <SymbolView
-            name={{ ios: 'lock.laptopcomputer', android: 'computer', web: 'computer' }}
-            size={28}
-            tintColor={LX.goldText}
-          />
+          <Icon name="lock" size={28} color={LX.goldText} />
         </View>
 
         <Text style={styles.title}>{copy.title}</Text>
@@ -49,11 +45,7 @@ export function PortalNoticeScreen({ role }: { role: 'lawyer' | 'admin' }) {
           style={({ pressed }) => [styles.primary, pressed && { backgroundColor: LX.goldPressed }]}
         >
           <Text style={styles.primaryLabel}>Open the web portal</Text>
-          <SymbolView
-            name={{ ios: 'arrow.up.right', android: 'open_in_new', web: 'open_in_new' }}
-            size={16}
-            tintColor={LX.onGold}
-          />
+          <Icon name="externalLink" size={16} color={LX.onGold} />
         </Pressable>
       </View>
 

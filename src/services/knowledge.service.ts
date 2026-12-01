@@ -101,22 +101,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   cyber: 'Cyber & Online',
 };
 
-const CATEGORY_TONES: Record<string, { fg: string; bg: string }> = {
-  criminal: { fg: '#9B1C31', bg: '#FCE8EC' },
-  pocso: { fg: '#8A5100', bg: '#FDEFD9' },
-  traffic: { fg: '#1B4D8F', bg: '#E4EDFA' },
-  cheque_ni_act: { fg: '#8A6A00', bg: '#FBECC4' },
-  dowry: { fg: '#9B2C6F', bg: '#FBE6F2' },
-  consumer: { fg: '#146B4F', bg: '#DDF3E9' },
-  cyber: { fg: '#5B3A9B', bg: '#EDE7FB' },
-};
-
 export function categoryLabel(category: string): string {
   return CATEGORY_LABELS[category] ?? category.replace(/_/g, ' ');
-}
-
-export function categoryTone(category: string) {
-  return CATEGORY_TONES[category] ?? { fg: '#6F6A61', bg: '#F1EDE5' };
 }
 
 /** The card's cta_type decides where the reader goes next. */
@@ -230,21 +216,8 @@ const SHORT_CATEGORY_LABELS: Record<string, string> = {
   cyber_online: 'Cyber',
 };
 
-const SHORT_CATEGORY_TONES: Record<string, { fg: string; bg: string }> = {
-  property_rent: { fg: '#146B4F', bg: '#DDF3E9' },
-  family_marriage: { fg: '#9B2C6F', bg: '#FBE6F2' },
-  money_consumer: { fg: '#1B4D8F', bg: '#E4EDFA' },
-  crime_safety: { fg: '#9B1C31', bg: '#FCE8EC' },
-  business_compliance: { fg: '#8A6A00', bg: '#FBECC4' },
-  cyber_online: { fg: '#5B3A9B', bg: '#EDE7FB' },
-};
-
 export function shortCategoryLabel(category: string): string {
   return SHORT_CATEGORY_LABELS[category] ?? category.replace(/_/g, ' ');
-}
-
-export function shortCategoryTone(category: string) {
-  return SHORT_CATEGORY_TONES[category] ?? { fg: '#6F6A61', bg: '#F1EDE5' };
 }
 
 export function timeAgo(iso: string | null): string {

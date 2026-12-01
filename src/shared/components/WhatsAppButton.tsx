@@ -1,10 +1,10 @@
 import * as Linking from 'expo-linking';
-import { SymbolView } from 'expo-symbols';
 import { usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NAV_BAR_HEIGHT } from './navigation/NavBar';
+import { Icon } from '@shared/components';
 
 /**
  * Floating WhatsApp contact button, matching the website's.
@@ -62,11 +62,7 @@ export function WhatsAppButton() {
         accessibilityLabel="Contact LegalX on WhatsApp"
         style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
       >
-        <SymbolView
-          name={{ ios: 'message.fill', android: 'chat', web: 'chat' }}
-          size={24}
-          tintColor="#04231A"
-        />
+        <Icon name="chat" size={24} color="#04231A" />
         <Text style={styles.label}>Chat</Text>
       </Pressable>
     </View>
@@ -82,6 +78,8 @@ const styles = StyleSheet.create({
     height: 52,
     paddingHorizontal: 16,
     borderRadius: 26,
+    // WhatsApp's own brand green. Not ours to restyle — a button that does
+    // not look like WhatsApp does not read as WhatsApp.
     backgroundColor: '#25D366',
     ...Platform.select({
       android: { elevation: 6 },

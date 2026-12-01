@@ -1,13 +1,10 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
-  SafeScreenWrapper,
-} from '@shared/components';
+  SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { useAuth } from '@providers/AuthProvider';
@@ -68,11 +65,7 @@ export function BuyLxCoinsScreen() {
         >
           <View style={styles.balanceCard}>
             <View style={styles.iconCircle}>
-              <SymbolView
-                name={{ ios: 'star.fill', android: 'stars', web: 'stars' }}
-                size={36}
-                tintColor={Colors.primary}
-              />
+              <Icon name="star" size={36} color={Colors.primary} />
             </View>
 
             <Text style={styles.balanceTitle}>Current LX Balance</Text>

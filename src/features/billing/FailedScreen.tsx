@@ -1,14 +1,11 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   PrimaryButton,
   SafeScreenWrapper,
-  SecondaryButton,
-} from '@shared/components';
+  SecondaryButton, Icon } from '@shared/components';
 import { Colors, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -36,11 +33,7 @@ export function FailedScreen() {
       >
         <View style={styles.failedCard}>
           <View style={styles.iconCircle}>
-            <SymbolView
-              name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-              size={56}
-              tintColor={Colors.danger}
-            />
+            <Icon name="close" size={56} color={Colors.danger} />
           </View>
 
           <Text style={styles.title}>Payment Failed</Text>

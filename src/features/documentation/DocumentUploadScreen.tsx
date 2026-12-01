@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader, SafeScreenWrapper } from '@shared/components';
+import { AppHeader, SafeScreenWrapper, Icon } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import {
   getServiceBySlug,
@@ -133,15 +132,7 @@ export function DocumentUploadScreen() {
                   {slot.status === 'uploading' ? (
                     <ActivityIndicator color={LX.goldText} size="small" />
                   ) : (
-                    <SymbolView
-                      name={
-                        done
-                          ? { ios: 'checkmark', android: 'check', web: 'check' }
-                          : { ios: 'arrow.up.doc', android: 'upload_file', web: 'upload_file' }
-                      }
-                      size={18}
-                      tintColor={done ? LX.onGold : LX.goldText}
-                    />
+                    <Icon name={done ? "check" : "upload"} size={18} color={done ? LX.onGold : LX.goldText} />
                   )}
                 </View>
 

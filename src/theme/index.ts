@@ -192,3 +192,4 @@ export const theme = {
 export type Theme = typeof theme;
 
 export * from './lx';
+export * from './categories';

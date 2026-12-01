@@ -1,14 +1,11 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   PrimaryButton,
   SafeScreenWrapper,
-  SecondaryButton,
-} from '@shared/components';
+  SecondaryButton, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 
 import { getBillingOrder, getOrderReference } from './billing.store';
@@ -41,11 +38,7 @@ export function SuccessScreen() {
       >
         <View style={styles.successCard}>
           <View style={styles.successIconCircle}>
-            <SymbolView
-              name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-              size={56}
-              tintColor={Colors.success}
-            />
+            <Icon name="check" size={56} color={Colors.success} />
           </View>
 
           <Text style={styles.title}>Payment Successful!</Text>

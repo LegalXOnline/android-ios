@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -13,7 +12,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LXShape } from '@theme';
+import { Icon } from '@shared/components';
+import { LXShadow, LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 const LOGO = require('../../../../assets/images/legalx-mark.png');
@@ -43,11 +43,7 @@ export function AuthShell({ title, subtitle, children, footer, onClose }: AuthSh
           accessibilityLabel="Close"
           style={styles.barButton}
         >
-          <SymbolView
-            name={{ ios: 'xmark', android: 'close', web: 'close' }}
-            size={20}
-            tintColor={Auth.ink}
-          />
+          <Icon name="close" size={20} color={Auth.ink} />
         </Pressable>
 
         <View style={styles.brand}>
@@ -124,7 +120,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginTop: 26,
     gap: 18,
-    shadowColor: '#101828',
+    shadowColor: LXShadow.card.shadowColor,
     shadowOpacity: 0.05,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },

@@ -1,15 +1,12 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   Divider,
   PrimaryButton,
-  SafeScreenWrapper,
-} from '@shared/components';
+  SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -49,11 +46,7 @@ export function LxCoinsScreen() {
       >
         <View style={styles.card}>
           <View style={styles.iconCircle}>
-            <SymbolView
-              name={{ ios: 'star.fill', android: 'stars', web: 'stars' }}
-              size={36}
-              tintColor={Colors.primary}
-            />
+            <Icon name="star" size={36} color={Colors.primary} />
           </View>
 
           <Text style={styles.balanceTitle}>Available Balance</Text>
@@ -69,11 +62,7 @@ export function LxCoinsScreen() {
           )}
 
           <View style={styles.demoNotice}>
-            <SymbolView
-              name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-              size={14}
-              tintColor={Colors.primary}
-            />
+            <Icon name="lock" size={14} color={Colors.primary} />
             <Text style={styles.demoText}>
               Buying coins is in demo mode — no payment is taken yet. Every account starts with 100
               free coins.
@@ -92,22 +81,14 @@ export function LxCoinsScreen() {
           <Text style={styles.sectionTitle}>About LX Coins</Text>
 
           <View style={styles.infoRow}>
-            <SymbolView
-              name={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }}
-              size={18}
-              tintColor={Colors.primary}
-            />
+            <Icon name="shieldCheck" size={18} color={Colors.primary} />
             <Text style={styles.infoText}>
               LX Coins represent verified promotional credits and pre-authorization holds for consultation bookings.
             </Text>
           </View>
 
           <View style={styles.infoRow}>
-            <SymbolView
-              name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-              size={18}
-              tintColor={Colors.textSecondary}
-            />
+            <Icon name="lock" size={18} color={Colors.textSecondary} />
             <Text style={styles.infoText}>
               LX Coins can be used directly during consultation bookings or document verification checkouts.
             </Text>

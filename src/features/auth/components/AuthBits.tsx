@@ -1,17 +1,13 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@shared/components';
 import { LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 export function ErrorBanner({ message }: { message: string }) {
   return (
     <View style={styles.banner} accessibilityRole="alert">
-      <SymbolView
-        name={{ ios: 'exclamationmark.circle', android: 'error', web: 'error' }}
-        size={17}
-        tintColor={Auth.danger}
-      />
+      <Icon name="warning" size={17} color={Auth.danger} />
       <Text style={styles.bannerText}>{message}</Text>
     </View>
   );
@@ -37,11 +33,7 @@ export function Checkbox({
     >
       <View style={[styles.box, checked && { backgroundColor: Auth.gold, borderColor: Auth.gold }]}>
         {checked && (
-          <SymbolView
-            name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-            size={13}
-            tintColor={Auth.onGold}
-          />
+          <Icon name="check" size={13} color={Auth.onGold} />
         )}
       </View>
       <Text style={styles.checkLabel}>{label}</Text>

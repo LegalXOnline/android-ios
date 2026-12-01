@@ -1,13 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Chip,
   Divider,
-  SafeScreenWrapper,
-} from '@shared/components';
+  SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -76,11 +73,7 @@ export function SettingsScreen() {
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             >
               <Text style={styles.linkTitle}>Privacy Policy</Text>
-              <SymbolView
-                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                size={18}
-                tintColor={Colors.textSecondary}
-              />
+              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
             </Pressable>
 
             <Divider style={styles.rowDivider} />
@@ -90,11 +83,7 @@ export function SettingsScreen() {
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             >
               <Text style={styles.linkTitle}>Terms of Service</Text>
-              <SymbolView
-                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                size={18}
-                tintColor={Colors.textSecondary}
-              />
+              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
             </Pressable>
 
             <Divider style={styles.rowDivider} />
@@ -104,11 +93,7 @@ export function SettingsScreen() {
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
             >
               <Text style={styles.linkTitle}>About LegalX Platform</Text>
-              <SymbolView
-                name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                size={18}
-                tintColor={Colors.textSecondary}
-              />
+              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
             </Pressable>
           </View>
         </View>

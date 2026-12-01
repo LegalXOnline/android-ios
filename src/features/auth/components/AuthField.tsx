@@ -1,13 +1,13 @@
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { Icon, type IconName } from '@shared/components';
 import { LXShape } from '@theme';
 import { Auth, AuthFont } from './tokens';
 
 interface AuthFieldProps extends Omit<TextInputProps, 'style' | 'placeholder'> {
   label: string;
-  icon: SymbolViewProps['name'];
+  icon: IconName;
   error?: string;
   /** Shown under the field when there is no error. */
   hint?: string;
@@ -31,7 +31,7 @@ export function AuthField({ label, icon, error, hint, secure = false, ...input }
           { borderColor: border, backgroundColor: focused ? Auth.fieldFocus : Auth.field },
         ]}
       >
-        <SymbolView name={icon} size={18} tintColor={error ? Auth.danger : Auth.hint} />
+        <Icon name={icon} size={18} color={error ? Auth.danger : Auth.hint} />
 
         <TextInput
           {...input}
@@ -56,15 +56,7 @@ export function AuthField({ label, icon, error, hint, secure = false, ...input }
             accessibilityRole="button"
             accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
           >
-            <SymbolView
-              name={
-                revealed
-                  ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
-                  : { ios: 'eye', android: 'visibility', web: 'visibility' }
-              }
-              size={18}
-              tintColor={Auth.hint}
-            />
+            <Icon name={revealed ? "eyeOff" : "eye"} size={18} color={Auth.hint} />
           </Pressable>
         )}
       </View>

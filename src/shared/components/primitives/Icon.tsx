@@ -38,7 +38,30 @@ export type IconName =
   | 'videoOff'
   | 'flipCamera'
   | 'callEnd'
-  | 'warning';
+  | 'warning'
+  | 'close'
+  | 'star'
+  | 'lock'
+  | 'mail'
+  | 'eye'
+  | 'eyeOff'
+  | 'trash'
+  | 'person'
+  | 'clock'
+  | 'share'
+  | 'camera'
+  | 'image'
+  | 'link'
+  | 'externalLink'
+  | 'wallet'
+  | 'card'
+  | 'qr'
+  | 'bolt'
+  | 'wifiOff'
+  | 'book'
+  | 'upload'
+  | 'hash'
+  | 'bank';
 
 export interface IconProps {
   name: IconName;
@@ -184,6 +207,131 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
         <>
           <Path d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" {...stroke} />
           <Path d="M9.5 13a2.5 2.5 0 014.2-1.8M14.5 13a2.5 2.5 0 01-4.2 1.8" {...stroke} />
+        </>
+      )}
+      {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}
+      {name === 'star' && (
+        <Path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" {...stroke} />
+      )}
+      {name === 'lock' && (
+        <>
+          <Rect x="4" y="10" width="16" height="11" rx="2" {...stroke} />
+          <Path d="M8 10V7a4 4 0 018 0v3" {...stroke} />
+        </>
+      )}
+      {name === 'mail' && (
+        <>
+          <Rect x="3" y="5" width="18" height="14" rx="2" {...stroke} />
+          <Path d="M3 7l9 6 9-6" {...stroke} />
+        </>
+      )}
+      {name === 'eye' && (
+        <>
+          <Path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" {...stroke} />
+          <Circle cx="12" cy="12" r="3" {...stroke} />
+        </>
+      )}
+      {name === 'eyeOff' && (
+        <>
+          <Path d="M10.6 6.2A9.9 9.9 0 0112 6c6.5 0 10 6 10 6a17 17 0 01-3.2 3.8M6.5 7.6A17 17 0 002 12s3.5 6 10 6a9.8 9.8 0 004-.8" {...stroke} />
+          <Path d="M9.9 9.9a3 3 0 004.2 4.2M3 3l18 18" {...stroke} />
+        </>
+      )}
+      {name === 'trash' && (
+        <>
+          <Path d="M4 7h16M10 7V5h4v2M6 7l1 13h10l1-13" {...stroke} />
+          <Path d="M10 11v6M14 11v6" {...stroke} />
+        </>
+      )}
+      {name === 'person' && (
+        <>
+          <Circle cx="12" cy="8" r="4" {...stroke} />
+          <Path d="M4 21a8 8 0 0116 0" {...stroke} />
+        </>
+      )}
+      {name === 'clock' && (
+        <>
+          <Circle cx="12" cy="12" r="9" {...stroke} />
+          <Path d="M12 7v5l3.5 2" {...stroke} />
+        </>
+      )}
+      {name === 'share' && (
+        <>
+          <Path d="M12 15V3M8 7l4-4 4 4" {...stroke} />
+          <Path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" {...stroke} />
+        </>
+      )}
+      {name === 'camera' && (
+        <>
+          <Path d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" {...stroke} />
+          <Circle cx="12" cy="13" r="3.5" {...stroke} />
+        </>
+      )}
+      {name === 'image' && (
+        <>
+          <Rect x="3" y="5" width="18" height="14" rx="2" {...stroke} />
+          <Circle cx="8.5" cy="10" r="1.5" {...stroke} />
+          <Path d="M5 17l5-5 4 4 2-2 3 3" {...stroke} />
+        </>
+      )}
+      {name === 'link' && (
+        <>
+          <Path d="M10 13a4 4 0 006 .5l2-2a4 4 0 00-5.7-5.7l-1 1" {...stroke} />
+          <Path d="M14 11a4 4 0 00-6-.5l-2 2A4 4 0 0011.7 18l1-1" {...stroke} />
+        </>
+      )}
+      {name === 'externalLink' && (
+        <>
+          <Path d="M14 4h6v6" {...stroke} />
+          <Path d="M20 4l-9 9" {...stroke} />
+          <Path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" {...stroke} />
+        </>
+      )}
+      {name === 'wallet' && (
+        <>
+          <Path d="M3 7a2 2 0 012-2h11a2 2 0 012 2v1" {...stroke} />
+          <Rect x="3" y="7" width="18" height="12" rx="2" {...stroke} />
+          <Path d="M16 13h2" {...stroke} />
+        </>
+      )}
+      {name === 'card' && (
+        <>
+          <Rect x="3" y="6" width="18" height="12" rx="2" {...stroke} />
+          <Path d="M3 10h18M7 15h3" {...stroke} />
+        </>
+      )}
+      {name === 'qr' && (
+        <>
+          <Rect x="4" y="4" width="6" height="6" rx="1" {...stroke} />
+          <Rect x="14" y="4" width="6" height="6" rx="1" {...stroke} />
+          <Rect x="4" y="14" width="6" height="6" rx="1" {...stroke} />
+          <Path d="M14 14h3v3M20 14v6h-6" {...stroke} />
+        </>
+      )}
+      {name === 'bolt' && <Path d="M13 3L5 13h6l-1 8 8-10h-6z" {...stroke} />}
+      {name === 'wifiOff' && (
+        <>
+          <Path d="M5 12a10 10 0 0114 0M8.5 15.5a5 5 0 017 0M12 19h.01" {...stroke} />
+          <Path d="M3 3l18 18" {...stroke} />
+        </>
+      )}
+      {name === 'book' && (
+        <>
+          <Path d="M5 4h11a2 2 0 012 2v14H7a2 2 0 01-2-2z" {...stroke} />
+          <Path d="M9 8h6M9 12h6" {...stroke} />
+        </>
+      )}
+      {name === 'upload' && (
+        <>
+          <Path d="M12 16V4M8 8l4-4 4 4" {...stroke} />
+          <Path d="M5 16v3a1 1 0 001 1h12a1 1 0 001-1v-3" {...stroke} />
+        </>
+      )}
+      {name === 'hash' && <Path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16" {...stroke} />}
+      {name === 'bank' && (
+        <>
+          <Path d="M3 10l9-6 9 6" {...stroke} />
+          <Path d="M5 10v9M10 10v9M14 10v9M19 10v9M3 20h18" {...stroke} />
         </>
       )}
       {name === 'warning' && (

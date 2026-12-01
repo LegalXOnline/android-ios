@@ -1,18 +1,15 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   Chip,
   EmptyState,
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
-  type BadgeVariant,
-} from '@shared/components';
+  type BadgeVariant, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { getMyConsultations } from '@services/consultations.service';
 import { useGoBack } from '@shared/hooks/useGoBack';
@@ -111,16 +108,10 @@ export function CallHistoryScreen() {
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.iconBox}>
-          <SymbolView
-            name={
-              item.mode === 'Video'
-                ? { ios: 'video.fill', android: 'videocam', web: 'videocam' }
-                : item.mode === 'Voice'
-                  ? { ios: 'phone.fill', android: 'call', web: 'call' }
-                  : { ios: 'bubble.left.and.bubble.right.fill', android: 'chat', web: 'chat' }
-            }
+          <Icon
+            name={item.mode === 'Video' ? 'video' : item.mode === 'Voice' ? 'phone' : 'chat'}
             size={22}
-            tintColor={Colors.primary}
+            color={Colors.primary}
           />
         </View>
 
@@ -216,11 +207,7 @@ export function CallHistoryScreen() {
                   <Text style={styles.modalSub}>ID: {selectedConsultation.id}</Text>
                 </View>
                 <Pressable onPress={() => setSelectedConsultation(null)} style={styles.closeBtn}>
-                  <SymbolView
-                    name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-                    size={24}
-                    tintColor={Colors.textSecondary}
-                  />
+                  <Icon name="close" size={24} color={Colors.textSecondary} />
                 </Pressable>
               </View>
 

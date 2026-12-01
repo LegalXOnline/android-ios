@@ -1,12 +1,9 @@
 import { useRouter } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
-  SafeScreenWrapper,
-} from '@shared/components';
+import { AppHeader,
+  SafeScreenWrapper, Icon, type IconName } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { useAuth } from '@providers/AuthProvider';
@@ -21,7 +18,7 @@ interface PaymentOption {
   id: PaymentMethod;
   title: string;
   subtitle: string;
-  symbol: SymbolViewProps['name'];
+  symbol: IconName;
 }
 
 const PAYMENT_OPTIONS: PaymentOption[] = [
@@ -29,31 +26,31 @@ const PAYMENT_OPTIONS: PaymentOption[] = [
     id: 'UPI',
     title: 'UPI Payment',
     subtitle: 'Google Pay, PhonePe, Paytm, BHIM UPI',
-    symbol: { ios: 'qrcode', android: 'qr_code', web: 'qr_code' },
+    symbol: 'qr' as const,
   },
   {
     id: 'Card',
     title: 'Credit / Debit Card',
     subtitle: 'Visa, Mastercard, RuPay, Maestro',
-    symbol: { ios: 'creditcard.fill', android: 'credit_card', web: 'credit_card' },
+    symbol: 'card' as const,
   },
   {
     id: 'NetBanking',
     title: 'Net Banking',
     subtitle: 'SBI, HDFC, ICICI, Axis, Kotak & 50+ Banks',
-    symbol: { ios: 'building.columns.fill', android: 'account_balance', web: 'account_balance' },
+    symbol: 'bank' as const,
   },
   {
     id: 'Wallet',
     title: 'Digital Wallets',
     subtitle: 'Paytm Wallet, Amazon Pay, Mobikwik',
-    symbol: { ios: 'wallet.pass.fill', android: 'account_balance_wallet', web: 'account_balance_wallet' },
+    symbol: 'wallet' as const,
   },
   {
     id: 'LXCoins',
     title: 'LX Coins Balance',
     subtitle: 'Use promotional & pre-authorized credits',
-    symbol: { ios: 'star.fill', android: 'stars', web: 'stars' },
+    symbol: 'card' as const,
   },
 ];
 
@@ -143,11 +140,7 @@ export function PaymentScreen() {
           </View>
 
           <View style={styles.demoBanner}>
-            <SymbolView
-              name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-              size={16}
-              tintColor={Colors.primary}
-            />
+            <Icon name="lock" size={16} color={Colors.primary} />
             <View style={styles.demoText}>
               <Text style={styles.demoTitle}>Demo mode — no payment is taken</Text>
               <Text style={styles.demoBody}>
@@ -182,11 +175,7 @@ export function PaymentScreen() {
                     ]}
                   >
                     <View style={styles.iconBox}>
-                      <SymbolView
-                        name={opt.symbol}
-                        size={22}
-                        tintColor={isSelected ? Colors.primary : Colors.textSecondary}
-                      />
+                      <Icon name={opt.symbol} size={22} color={isSelected ? Colors.primary : Colors.textSecondary} />
                     </View>
 
                     <View style={styles.textInfo}>

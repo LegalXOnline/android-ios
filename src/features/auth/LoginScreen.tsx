@@ -64,7 +64,7 @@ export function LoginScreen() {
     >
       <AuthField
         label="Email"
-        icon={{ ios: 'envelope', android: 'mail', web: 'mail' }}
+        icon="mail"
         value={email}
         onChangeText={(t) => {
           setEmail(t);
@@ -79,7 +79,7 @@ export function LoginScreen() {
 
       <AuthField
         label="Password"
-        icon={{ ios: 'lock', android: 'lock', web: 'lock' }}
+        icon="lock"
         value={password}
         onChangeText={(t) => {
           setPassword(t);

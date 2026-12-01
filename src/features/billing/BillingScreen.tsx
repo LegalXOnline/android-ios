@@ -1,14 +1,11 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   AppTextInput,
   Divider,
-  SafeScreenWrapper,
-} from '@shared/components';
+  SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -92,11 +89,7 @@ export function BillingScreen() {
             {order.order_type === 'document' && (
               <View style={styles.summaryItem}>
                 <View style={styles.iconBox}>
-                  <SymbolView
-                    name={{ ios: 'doc.text.fill', android: 'description', web: 'description' }}
-                    size={22}
-                    tintColor={Colors.primary}
-                  />
+                  <Icon name="document" size={22} color={Colors.primary} />
                 </View>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle}>{order.item_title}</Text>
@@ -109,11 +102,7 @@ export function BillingScreen() {
             {order.order_type === 'verification' && (
               <View style={styles.summaryItem}>
                 <View style={styles.iconBox}>
-                  <SymbolView
-                    name={{ ios: 'shield.fill', android: 'verified_user', web: 'verified_user' }}
-                    size={22}
-                    tintColor={Colors.primary}
-                  />
+                  <Icon name="shieldCheck" size={22} color={Colors.primary} />
                 </View>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle}>{order.package_name || order.item_title}</Text>
@@ -128,11 +117,7 @@ export function BillingScreen() {
             {order.order_type === 'consultation' && (
               <View style={styles.summaryItem}>
                 <View style={styles.iconBox}>
-                  <SymbolView
-                    name={{ ios: 'person.fill', android: 'person', web: 'person' }}
-                    size={22}
-                    tintColor={Colors.primary}
-                  />
+                  <Icon name="person" size={22} color={Colors.primary} />
                 </View>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle}>{order.lawyer_name || 'Adv. Priya Sharma'}</Text>
@@ -147,11 +132,7 @@ export function BillingScreen() {
             {order.order_type === 'coins' && (
               <View style={styles.summaryItem}>
                 <View style={styles.iconBox}>
-                  <SymbolView
-                    name={{ ios: 'star.fill', android: 'stars', web: 'stars' }}
-                    size={22}
-                    tintColor={Colors.primary}
-                  />
+                  <Icon name="star" size={22} color={Colors.primary} />
                 </View>
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle}>{order.item_title}</Text>

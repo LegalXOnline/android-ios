@@ -1,18 +1,15 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   Chip,
   EmptyState,
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
-  type BadgeVariant,
-} from '@shared/components';
+  type BadgeVariant, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { getOrders, type AccountOrder } from '@services/account.service';
@@ -100,11 +97,7 @@ export function OrdersScreen() {
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.iconBox}>
-          <SymbolView
-            name={{ ios: 'doc.plaintext.fill', android: 'receipt', web: 'receipt' }}
-            size={22}
-            tintColor={Colors.primary}
-          />
+          <Icon name="document" size={22} color={Colors.primary} />
         </View>
 
         <View style={styles.headerInfo}>
@@ -194,11 +187,7 @@ export function OrdersScreen() {
                   <Text style={styles.modalSub}>{selectedOrder.id}</Text>
                 </View>
                 <Pressable onPress={() => setSelectedOrder(null)} style={styles.closeBtn}>
-                  <SymbolView
-                    name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-                    size={24}
-                    tintColor={Colors.textSecondary}
-                  />
+                  <Icon name="close" size={24} color={Colors.textSecondary} />
                 </Pressable>
               </View>
 

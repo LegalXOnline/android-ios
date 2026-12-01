@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@shared/components';
 import { LXShape } from '@theme';
 import { Auth } from './tokens';
 
@@ -31,11 +31,7 @@ export function AuthButton({ label, onPress, loading = false, disabled = false }
       ) : (
         <View style={styles.row}>
           <Text style={styles.label}>{label}</Text>
-          <SymbolView
-            name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-            size={18}
-            tintColor={Auth.onGold}
-          />
+          <Icon name="arrowRight" size={18} color={Auth.onGold} />
         </View>
       )}
     </Pressable>

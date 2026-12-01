@@ -1,5 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -8,13 +7,14 @@ import {
   listShorts,
   searchShorts,
   shortCategoryLabel,
-  shortCategoryTone,
+  
   timeAgo,
   type CategoryCount,
   type LegalShort,
 } from '@services/knowledge.service';
 import { LXCard } from '@shared/components/lx';
-import { LX, LXShape, LXType } from '@theme';
+import { Icon } from '@shared/components';
+import { LX, LXShape, LXType, shortCategoryTone } from '@theme';
 
 import { CategoryStrip } from './CategoryStrip';
 import type { FeedScrollProps } from './types';
@@ -180,11 +180,7 @@ export function UpdatesFeed({ search, bottomInset, onScroll, headerHeight }: Upd
 
                 {actionable && (
                   <View style={styles.actionTag}>
-                    <SymbolView
-                      name={{ ios: 'bolt.fill', android: 'bolt', web: 'bolt' }}
-                      size={11}
-                      tintColor={LX.goldText}
-                    />
+                    <Icon name="bolt" size={11} color={LX.goldText} />
                     <Text style={styles.actionText}>ACT ON THIS</Text>
                   </View>
                 )}

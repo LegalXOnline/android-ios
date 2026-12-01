@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SymbolView } from 'expo-symbols';
 
 import { emailError, nameError, passwordError, requestSignupOtp, type Role } from '@services/auth.service';
+
+import { Icon } from '@shared/components';
 
 import {
   Auth,
@@ -95,7 +96,7 @@ export function SignupScreen() {
                 styles.role,
                 {
                   borderColor: on ? Auth.gold : Auth.fieldBorder,
-                  backgroundColor: on ? '#FDF6E0' : Auth.field,
+                  backgroundColor: on ? Auth.fieldFocus : Auth.field,
                 },
               ]}
             >
@@ -115,7 +116,7 @@ export function SignupScreen() {
         <View style={styles.half}>
           <AuthField
             label="First name"
-            icon={{ ios: 'person', android: 'person', web: 'person' }}
+            icon="person"
             value={firstName}
             onChangeText={(t) => {
               setFirstName(t);
@@ -130,7 +131,7 @@ export function SignupScreen() {
         <View style={styles.half}>
           <AuthField
             label="Last name"
-            icon={{ ios: 'person', android: 'person', web: 'person' }}
+            icon="person"
             value={lastName}
             onChangeText={(t) => {
               setLastName(t);
@@ -146,7 +147,7 @@ export function SignupScreen() {
 
       <AuthField
         label="Email"
-        icon={{ ios: 'envelope', android: 'mail', web: 'mail' }}
+        icon="mail"
         value={email}
         onChangeText={(t) => {
           setEmail(t);
@@ -161,7 +162,7 @@ export function SignupScreen() {
 
       <AuthField
         label="Password"
-        icon={{ ios: 'lock', android: 'lock', web: 'lock' }}
+        icon="lock"
         value={password}
         onChangeText={(t) => {
           setPassword(t);
@@ -179,11 +180,7 @@ export function SignupScreen() {
       <AuthButton label="Send code" onPress={submit} loading={busy} />
 
       <View style={styles.note}>
-        <SymbolView
-          name={{ ios: 'envelope.badge', android: 'mark_email_unread', web: 'mark_email_unread' }}
-          size={15}
-          tintColor={Auth.hint}
-        />
+        <Icon name="mail" size={15} color={Auth.hint} />
         <Text style={styles.noteText}>We email a 6-digit code to confirm the address.</Text>
       </View>
     </AuthShell>

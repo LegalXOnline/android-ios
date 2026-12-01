@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   Animated,
@@ -11,6 +10,7 @@ import {
 import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
 
 import { RightsFeed } from './components/RightsFeed';
@@ -133,11 +133,7 @@ export function KnowledgeHomeScreen() {
         </View>
 
         <View style={styles.search}>
-          <SymbolView
-            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-            size={18}
-            tintColor={LX.inkFaint}
-          />
+          <Icon name="search" size={18} color={LX.inkFaint} />
           <TextInput
             value={search}
             onChangeText={setSearch}
@@ -149,11 +145,7 @@ export function KnowledgeHomeScreen() {
           />
           {search.length > 0 && (
             <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Clear search">
-              <SymbolView
-                name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-                size={17}
-                tintColor={LX.inkFaint}
-              />
+              <Icon name="close" size={17} color={LX.inkFaint} />
             </Pressable>
           )}
         </View>

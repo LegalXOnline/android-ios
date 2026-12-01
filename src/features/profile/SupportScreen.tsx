@@ -1,10 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   AppTextInput,
   Badge,
   Chip,
@@ -13,8 +11,7 @@ import {
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
-  type BadgeVariant,
-} from '@shared/components';
+  type BadgeVariant, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import {
@@ -228,21 +225,13 @@ export function SupportScreen() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <View style={styles.contactBanner}>
             <View style={styles.contactBox}>
-              <SymbolView
-                name={{ ios: 'envelope.fill', android: 'email', web: 'email' }}
-                size={22}
-                tintColor={Colors.primary}
-              />
+              <Icon name="mail" size={22} color={Colors.primary} />
               <Text style={styles.contactTitle}>Email Support</Text>
               <Text style={styles.contactVal}>support@legalx.in</Text>
             </View>
 
             <View style={styles.contactBox}>
-              <SymbolView
-                name={{ ios: 'phone.fill', android: 'call', web: 'call' }}
-                size={22}
-                tintColor={Colors.primary}
-              />
+              <Icon name="phone" size={22} color={Colors.primary} />
               <Text style={styles.contactTitle}>Helpline</Text>
               <Text style={styles.contactVal}>1800-123-LEGAL</Text>
             </View>
@@ -388,11 +377,7 @@ export function SupportScreen() {
                   </Text>
                 </View>
                 <Pressable onPress={() => setSelectedTicket(null)} style={styles.closeBtn}>
-                  <SymbolView
-                    name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-                    size={24}
-                    tintColor={Colors.textSecondary}
-                  />
+                  <Icon name="close" size={24} color={Colors.textSecondary} />
                 </Pressable>
               </View>
 

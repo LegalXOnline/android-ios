@@ -1,16 +1,13 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import {
-  AppHeader,
+import { AppHeader,
   Badge,
   Chip,
   SafeScreenWrapper,
-  SecondaryButton,
-} from '@shared/components';
+  SecondaryButton, Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { useAuth } from '@providers/AuthProvider';
@@ -159,15 +156,7 @@ export function UploadScreen() {
               <View style={styles.previewCard}>
                 <View style={styles.previewHeaderRow}>
                   <View style={styles.iconBox}>
-                    <SymbolView
-                      name={
-                        file.ext === 'PNG' || file.ext === 'JPG' || file.ext === 'JPEG'
-                          ? { ios: 'photo.fill', android: 'image', web: 'image' }
-                          : { ios: 'doc.fill', android: 'insert_drive_file', web: 'insert_drive_file' }
-                      }
-                      size={24}
-                      tintColor={Colors.primary}
-                    />
+                    <Icon name={file.ext === 'PNG' || file.ext === 'JPG' || file.ext === 'JPEG' ? "image" : "document"} size={24} color={Colors.primary} />
                   </View>
 
                   <View style={styles.fileMeta}>
@@ -188,22 +177,14 @@ export function UploadScreen() {
                     testID="replace-file-button"
                   />
                   <Pressable onPress={handleRemoveFile} style={styles.removeBtn}>
-                    <SymbolView
-                      name={{ ios: 'trash.fill', android: 'delete', web: 'delete' }}
-                      size={18}
-                      tintColor={Colors.danger}
-                    />
+                    <Icon name="trash" size={18} color={Colors.danger} />
                   </Pressable>
                 </View>
               </View>
             ) : (
               <View style={styles.dropZone}>
                 <View style={styles.cloudIconCircle}>
-                  <SymbolView
-                    name={{ ios: 'square.and.arrow.up', android: 'cloud_upload', web: 'cloud_upload' }}
-                    size={36}
-                    tintColor={Colors.primary}
-                  />
+                  <Icon name="share" size={36} color={Colors.primary} />
                 </View>
 
                 <Text style={styles.dropTitle}>Select a PDF, DOCX, or Image file to upload</Text>

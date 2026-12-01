@@ -6,10 +6,9 @@
  *   - Plan 2: Expert Review + Consultation (₹499)
  */
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader, Badge, SafeScreenWrapper } from '@shared/components';
+import { AppHeader, Badge, SafeScreenWrapper, Icon } from '@shared/components';
 import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
 import { useGoBack } from '@shared/hooks/useGoBack';
 
@@ -150,11 +149,7 @@ function PlanCard({
         {includes.map((item, idx) => (
           <View key={`inc-${idx}`} style={styles.includeRow}>
             <View style={styles.checkIconBox}>
-              <SymbolView
-                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                size={12}
-                tintColor={isSelected ? Colors.success : Colors.primary}
-              />
+              <Icon name="check" size={12} color={isSelected ? Colors.success : Colors.primary} />
             </View>
             <Text style={styles.includeText}>{item}</Text>
           </View>
@@ -284,7 +279,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#E8F8F3', // light success tint
+    backgroundColor: LX.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

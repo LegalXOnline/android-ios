@@ -1,5 +1,4 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   categoryLabel,
-  categoryTone,
+  
   ctaFor,
   displayReviewer,
   formatReviewed,
@@ -24,7 +23,8 @@ import {
   type RelatedCard,
 } from '@services/knowledge.service';
 import { LXCard } from '@shared/components/lx';
-import { LX, LXShape, LXType } from '@theme';
+import { Icon } from '@shared/components';
+import { LX, LXShape, LXType, categoryTone } from '@theme';
 
 export function ArticleDetailScreen({ slug }: { slug: string }) {
   const router = useRouter();
@@ -81,11 +81,7 @@ export function ArticleDetailScreen({ slug }: { slug: string }) {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <TopBar onBack={back} />
         <View style={styles.state}>
-          <SymbolView
-            name={{ ios: 'wifi.exclamationmark', android: 'cloud_off', web: 'cloud_off' }}
-            size={30}
-            tintColor={LX.inkFaint}
-          />
+          <Icon name="wifiOff" size={30} color={LX.inkFaint} />
           <Text style={styles.stateTitle}>Could not open this</Text>
           <Text style={styles.stateBody}>
             {!slug ? 'That link is missing a card.' : (error ?? 'That card is no longer published.')}
@@ -126,11 +122,7 @@ export function ArticleDetailScreen({ slug }: { slug: string }) {
 
         {card.case_reference && (
           <View style={styles.refRow}>
-            <SymbolView
-              name={{ ios: 'text.book.closed', android: 'gavel', web: 'gavel' }}
-              size={15}
-              tintColor={LX.goldText}
-            />
+            <Icon name="book" size={15} color={LX.goldText} />
             <Text style={styles.ref}>{card.case_reference}</Text>
           </View>
         )}
@@ -160,11 +152,7 @@ export function ArticleDetailScreen({ slug }: { slug: string }) {
           accessibilityRole="button"
         >
           <Text style={styles.ctaText}>{cta.label}</Text>
-          <SymbolView
-            name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-            size={17}
-            tintColor={LX.onGold}
-          />
+          <Icon name="arrowRight" size={17} color={LX.onGold} />
         </Pressable>
 
         {related.length > 0 && (
@@ -225,11 +213,7 @@ function TopBar({ onBack }: { onBack: () => void }) {
         accessibilityLabel="Back"
         style={styles.backButton}
       >
-        <SymbolView
-          name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-          size={20}
-          tintColor={LX.ink}
-        />
+        <Icon name="chevronLeft" size={20} color={LX.ink} />
       </Pressable>
       <Text style={styles.topTitle}>Know your rights</Text>
     </View>

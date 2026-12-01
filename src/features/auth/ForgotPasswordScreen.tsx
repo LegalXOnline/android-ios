@@ -110,7 +110,7 @@ export function ForgotPasswordScreen() {
       {onEmailStep ? (
         <AuthField
           label="Email"
-          icon={{ ios: 'envelope', android: 'mail', web: 'mail' }}
+          icon="mail"
           value={email}
           onChangeText={(t) => {
             setEmail(t);
@@ -126,7 +126,7 @@ export function ForgotPasswordScreen() {
         <>
           <AuthField
             label="Reset code"
-            icon={{ ios: 'number', android: 'pin', web: 'pin' }}
+            icon="hash"
             value={otp}
             onChangeText={(t) => {
               setOtp(t.replace(/\D/g, '').slice(0, 10));
@@ -141,7 +141,7 @@ export function ForgotPasswordScreen() {
 
           <AuthField
             label="New password"
-            icon={{ ios: 'lock', android: 'lock', web: 'lock' }}
+            icon="lock"
             value={password}
             onChangeText={(t) => {
               setPassword(t);

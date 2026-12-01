@@ -1,11 +1,10 @@
 import { useRouter, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import {
   categoryLabel,
-  categoryTone,
+  
   listCards,
   listCategories,
   searchCards,
@@ -13,7 +12,8 @@ import {
   type KnowledgeCard,
 } from '@services/knowledge.service';
 import { LXCard } from '@shared/components/lx';
-import { LX, LXShape, LXType } from '@theme';
+import { Icon } from '@shared/components';
+import { LX, LXShape, LXType, categoryTone } from '@theme';
 
 import { CategoryStrip } from './CategoryStrip';
 import type { FeedScrollProps } from './types';
@@ -166,11 +166,7 @@ export function RightsFeed({ search, bottomInset, onScroll, headerHeight }: Feed
                     {categoryLabel(item.category)}
                   </Text>
                 </View>
-                <SymbolView
-                  name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                  size={16}
-                  tintColor={LX.inkFaint}
-                />
+                <Icon name="chevronRight" size={16} color={LX.inkFaint} />
               </View>
 
               <Text style={styles.title} numberOfLines={3}>
@@ -182,11 +178,7 @@ export function RightsFeed({ search, bottomInset, onScroll, headerHeight }: Feed
 
               {item.case_reference && (
                 <View style={styles.refRow}>
-                  <SymbolView
-                    name={{ ios: 'text.book.closed', android: 'gavel', web: 'gavel' }}
-                    size={13}
-                    tintColor={LX.goldText}
-                  />
+                  <Icon name="book" size={13} color={LX.goldText} />
                   <Text style={styles.ref} numberOfLines={1}>
                     {item.case_reference}
                   </Text>

@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
 
 /** The one place a feed shows loading, failure or emptiness. */
@@ -27,15 +27,7 @@ export function FeedState({
 
   return (
     <View style={styles.state}>
-      <SymbolView
-        name={
-          error
-            ? { ios: 'wifi.exclamationmark', android: 'cloud_off', web: 'cloud_off' }
-            : { ios: 'doc.text.magnifyingglass', android: 'search_off', web: 'search_off' }
-        }
-        size={30}
-        tintColor={LX.inkFaint}
-      />
+      <Icon name={error ? "wifiOff" : "search"} size={30} color={LX.inkFaint} />
       <Text style={styles.title}>{error ? 'Could not load' : emptyTitle}</Text>
       <Text style={styles.body}>{error ?? emptyBody}</Text>
       {error && (

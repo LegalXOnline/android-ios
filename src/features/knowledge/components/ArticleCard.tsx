@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
 import type { ArticlePayload } from '../knowledge.placeholder';
 
@@ -20,11 +20,7 @@ export function ArticleCard({ article, onPress, onBookmarkToggle }: ArticleCardP
         style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
       >
         <View style={styles.iconBox}>
-          <SymbolView
-            name={{ ios: 'newspaper.fill', android: 'newspaper', web: 'newspaper' }}
-            size={24}
-            tintColor={Colors.primary}
-          />
+          <Icon name="book" size={24} color={Colors.primary} />
         </View>
 
         <View style={styles.info}>
@@ -53,15 +49,7 @@ export function ArticleCard({ article, onPress, onBookmarkToggle }: ArticleCardP
           style={({ pressed }) => [styles.bookmarkBtn, pressed && styles.pressed]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <SymbolView
-            name={
-              article.isBookmarked
-                ? { ios: 'bookmark.fill', android: 'bookmark', web: 'bookmark' }
-                : { ios: 'bookmark', android: 'bookmark_border', web: 'bookmark_border' }
-            }
-            size={18}
-            tintColor={article.isBookmarked ? Colors.primary : Colors.textSecondary}
-          />
+          <Icon name={article.isBookmarked ? "bookmark" : "bookmark"} size={18} color={article.isBookmarked ? Colors.primary : Colors.textSecondary} />
         </Pressable>
       )}
     </View>
