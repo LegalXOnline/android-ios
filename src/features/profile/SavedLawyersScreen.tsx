@@ -150,7 +150,7 @@ export function SavedLawyersScreen() {
           <EmptyState
             title="No Saved Lawyers"
             description="You haven't favorited any advocates yet. Tap the heart icon on any advocate profile to save them here."
-            symbol={{ ios: 'heart.slash.fill', android: 'favorite_border', web: 'favorite_border' }}
+            icon="search"
             actionLabel="Browse Advocates"
             onActionPress={() => router.push('/(tabs)/talk-to-lawyer' as Href)}
           />

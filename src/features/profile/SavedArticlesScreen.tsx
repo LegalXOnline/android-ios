@@ -146,7 +146,7 @@ export function SavedArticlesScreen() {
           <EmptyState
             title="No Saved Articles"
             description="You haven't bookmarked any legal guides or articles yet."
-            symbol={{ ios: 'bookmark.slash.fill', android: 'bookmark_border', web: 'bookmark_border' }}
+            icon="search"
             actionLabel="Explore Knowledge Centre"
             onActionPress={() => router.push('/(tabs)/knowledge-centre' as Href)}
           />

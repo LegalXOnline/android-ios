@@ -192,7 +192,7 @@ export function CallHistoryScreen() {
             <EmptyState
               title="No Consultations Found"
               description="You haven't scheduled or completed any advocate consultations under this filter."
-              symbol={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }}
+              icon="search"
               actionLabel="Find an Advocate"
               onActionPress={() => router.push('/(tabs)/talk-to-lawyer' as Href)}
             />

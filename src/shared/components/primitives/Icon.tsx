@@ -37,7 +37,8 @@ export type IconName =
   | 'micOff'
   | 'videoOff'
   | 'flipCamera'
-  | 'callEnd';
+  | 'callEnd'
+  | 'warning';
 
 export interface IconProps {
   name: IconName;
@@ -183,6 +184,12 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
         <>
           <Path d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" {...stroke} />
           <Path d="M9.5 13a2.5 2.5 0 014.2-1.8M14.5 13a2.5 2.5 0 01-4.2 1.8" {...stroke} />
+        </>
+      )}
+      {name === 'warning' && (
+        <>
+          <Path d="M12 4l9 16H3z" {...stroke} />
+          <Path d="M12 10v4M12 17h.01" {...stroke} />
         </>
       )}
       {name === 'callEnd' && (

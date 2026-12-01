@@ -190,7 +190,7 @@ export function NotificationsScreen() {
           <EmptyState
             title="No Notifications"
             description="You're all caught up! Updates regarding consultations and documents will appear here."
-            symbol={{ ios: 'bell.slash.fill', android: 'notifications_off', web: 'notifications_off' }}
+            icon="search"
             actionLabel="Return to Profile"
             onActionPress={goBack}
           />

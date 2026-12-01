@@ -234,7 +234,7 @@ export function DocumentationListScreen() {
             <EmptyState
               title="No services found"
               description={`No document service matches "${searchQuery || selectedCategory}".`}
-              symbol={{ ios: 'doc.viewfinder.fill', android: 'search', web: 'search' }}
+              icon="document"
               actionLabel="Reset filters"
               onActionPress={() => {
                 setSearchQuery('');

@@ -171,7 +171,7 @@ export function OrdersScreen() {
           <EmptyState
             title="No Orders Found"
             description="No document or consultation orders match your selected filter."
-            symbol={{ ios: 'tray.fill', android: 'inbox', web: 'inbox' }}
+            icon="search"
             actionLabel="Explore Services"
             onActionPress={() => router.push('/(tabs)/documentation' as Href)}
           />

@@ -4,7 +4,6 @@
  */
 export { PrimaryButton } from './PrimaryButton';
 export { SecondaryButton } from './SecondaryButton';
-export { IconButton } from './IconButton';
 export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export type { BadgeVariant } from './Badge';

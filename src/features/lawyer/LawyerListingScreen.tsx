@@ -268,11 +268,7 @@ export function LawyerListingScreen() {
             <EmptyState
               title="No advocates found"
               description={`No advocate matches "${searchQuery || selectedCategory}". Try clearing your filters.`}
-              symbol={{
-                ios: 'person.crop.circle.badge.questionmark',
-                android: 'person_search',
-                web: 'person_search',
-              }}
+              icon="search"
               actionLabel="Reset filters"
               onActionPress={() => {
                 setSearchQuery('');

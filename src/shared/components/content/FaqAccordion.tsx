@@ -7,8 +7,9 @@
  * - Chevron rotates on expand (managed via inline transform, no animation per Phase 2 scope).
  * - No animations in Phase 2 (per user approval — animations added later).
  */
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
+
+import { Icon } from '../primitives/Icon';
 import {
   Pressable,
   StyleSheet,
@@ -18,7 +19,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Colors, Radii, Spacing, Typography } from '@theme';
+import { Colors, LX, Radii, Spacing, Typography } from '@theme';
 import { Divider } from '../primitives/Divider';
 
 export interface FaqItem {
@@ -64,13 +65,9 @@ export function FaqAccordion({ items, style }: FaqAccordionProps) {
                 {item.question}
               </Text>
 
-              {/* Chevron — rotated when open */}
+              {/* Points down when closed, up when open. */}
               <View style={[styles.chevron, isOpen && styles.chevronOpen]}>
-                <SymbolView
-                  name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
-                  size={16}
-                  tintColor={Colors.textSecondary}
-                />
+                <Icon name="chevronRight" size={18} color={LX.inkMuted} />
               </View>
             </Pressable>
 
@@ -115,11 +112,10 @@ const styles = StyleSheet.create({
   },
   chevron: {
     flexShrink: 0,
-    // No rotation animation in Phase 2 — static transform only
     transform: [{ rotate: '0deg' }],
   },
   chevronOpen: {
-    transform: [{ rotate: '180deg' }],
+    transform: [{ rotate: '90deg' }],
   },
   answerContainer: {
     paddingHorizontal: Spacing.lg,
