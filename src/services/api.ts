@@ -10,6 +10,11 @@ import { getAccessToken } from './supabase';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'https://legalx-backend-gl4b.onrender.com';
 
+/** The backend's origin, for the few places that need a URL rather than a fetch. */
+export function apiBaseUrl(): string {
+  return BASE;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

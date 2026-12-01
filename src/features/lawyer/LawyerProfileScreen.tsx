@@ -180,8 +180,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
    *
    * The server holds credit and opens the channel in one call, and answers
    * whether the balance covered it. Only when it did not does money come into
-   * it — and that path is not live on mobile yet, so it says so rather than
-   * dropping the client into a dead payment screen.
+   * it, and then the top-up screen is one tap away rather than a dead end.
    */
   const startNow = async () => {
     setStarting(true);
@@ -190,7 +189,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
       const result = await initiateConsultation({ lawyerId: lawyer.id, type: mode });
 
       if (result.fundedBy === 'razorpay') {
-        setStartError('Your LX balance ran out. Add coins from your profile to continue.');
+        setStartError('Your balance will not cover this. Add coins and try again.');
         return;
       }
 
@@ -366,6 +365,13 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
         {startError && (
           <View style={styles.error}>
             <Text style={styles.errorText}>{startError}</Text>
+            <Pressable
+              onPress={() => router.push('/billing/buy-coins' as Href)}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={styles.errorAction}>Add coins</Text>
+            </Pressable>
           </View>
         )}
 
@@ -376,7 +382,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
           </View>
 
           <Pressable
-            onPress={() => (shortOfCoins ? router.push('/profile/lx-coins' as Href) : void startNow())}
+            onPress={() => (shortOfCoins ? router.push('/billing/buy-coins' as Href) : void startNow())}
             disabled={starting || !online}
             accessibilityRole="button"
             testID="lawyer-continue-button"
@@ -505,13 +511,17 @@ const styles = StyleSheet.create({
   offlineCtaText: { ...LXType.label, color: LX.onGoldSoft },
 
   error: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     marginHorizontal: 20,
     marginBottom: 8,
     padding: 16,
     borderRadius: LXShape.md,
     backgroundColor: LX.dangerSoft,
   },
-  errorText: { ...LXType.bodyMedium, color: LX.onDangerSoft },
+  errorText: { flex: 1, ...LXType.bodyMedium, color: LX.onDangerSoft },
+  errorAction: { ...LXType.label, color: LX.onDangerSoft },
 
   actionBar: {
     flexDirection: 'row',

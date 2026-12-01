@@ -204,7 +204,7 @@ export function ChatRoomScreen({
               : 'Your credit is about to run out. Top up to keep going.'}
           </Text>
           <Pressable
-            onPress={() => router.push('/profile/lx-coins' as Href)}
+            onPress={() => router.push('/billing/buy-coins' as Href)}
             accessibilityRole="button"
             hitSlop={8}
           >

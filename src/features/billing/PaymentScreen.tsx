@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { submitApplication } from '@services/orders.service';
 
 import { StickyBottomCTA } from './components/StickyBottomCTA';
 import { getBillingOrder, setOrderReference } from './billing.store';
+import { payForApplication } from '@services/payment.service';
 
 type PaymentMethod = 'UPI' | 'Card' | 'NetBanking' | 'Wallet' | 'LXCoins';
 
@@ -69,12 +70,13 @@ export function PaymentScreen() {
   const total = subtotal + tax - order.discount_amount;
 
   /**
-   * Demo checkout.
+   * Submit, then pay.
    *
-   * Razorpay is not integrated on mobile, so no money moves. What does happen
-   * is real: the lead and the application are created on the backend, which is
-   * what notifies the team. The order is left awaiting payment rather than
-   * marked paid, because it has not been.
+   * The application is created first because it is what the price is read
+   * against — create-order takes an application id and prices it from the
+   * server's catalogue, so the app never names an amount. If the payment is
+   * abandoned the application stays, awaiting payment, and can be paid from
+   * My Orders rather than being filled in again.
    */
   const handleSubmitOrder = async () => {
     const name = (user ? `${user.firstName} ${user.lastName}`.trim() : order.user_name).trim();
@@ -114,8 +116,21 @@ export function PaymentScreen() {
       const ref = applicationId.slice(0, 8).toUpperCase();
       setReference(ref);
       setOrderReference(ref);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      router.push('/billing/success' as any);
+
+      const outcome = await payForApplication(applicationId);
+
+      if (outcome.status === 'paid') {
+        router.push('/billing/success' as Href);
+        return;
+      }
+
+      // Abandoned or declined. The application is saved either way, so this
+      // says where to pick it up instead of looking like the work was lost.
+      setError(
+        outcome.status === 'failed'
+          ? `${outcome.reason} Your order is saved — pay for it from My Orders.`
+          : 'Payment was not completed. Your order is saved under My Orders.',
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -142,9 +157,10 @@ export function PaymentScreen() {
           <View style={styles.demoBanner}>
             <Icon name="lock" size={16} color={Colors.primary} />
             <View style={styles.demoText}>
-              <Text style={styles.demoTitle}>Demo mode — no payment is taken</Text>
+              <Text style={styles.demoTitle}>Secure checkout</Text>
               <Text style={styles.demoBody}>
-                Your order is submitted for review and our team will contact you to arrange payment.
+                Payment is taken by Razorpay in a secure browser window. We never see your card
+                details.
               </Text>
             </View>
           </View>
@@ -195,7 +211,7 @@ export function PaymentScreen() {
         </ScrollView>
 
         <StickyBottomCTA
-          label={submitting ? 'Submitting…' : `Complete Order (Demo) · ₹${total}`}
+          label={submitting ? 'Opening checkout…' : `Pay ₹${total.toLocaleString('en-IN')}`}
           onPress={handleSubmitOrder}
           disabled={submitting}
           testID="pay-now-button"

@@ -1,125 +1,194 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader,
+import {
+  AppHeader,
   Badge,
-  SafeScreenWrapper, Icon } from '@shared/components';
-import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+  ErrorState,
+  SafeScreenWrapper,
+  TonalIcon,
+} from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
-import { useAuth } from '@providers/AuthProvider';
+import { LX, LXShape, LXType } from '@theme';
+
+import { getCoinPacks, topUpWallet, type CoinPack } from '@services/payment.service';
+import { getWalletBalance, toCoins } from '@services/profile.service';
 
 import { StickyBottomCTA } from './components/StickyBottomCTA';
-import { getBillingOrder, setBillingOrder } from './billing.store';
-
-interface CoinPack {
-  id: string;
-  coins: number;
-  bonus: number;
-  price: number;
-  isPopular?: boolean;
-}
-
-const COIN_PACKS: CoinPack[] = [
-  { id: 'pack-100', coins: 100, bonus: 0, price: 100 },
-  { id: 'pack-250', coins: 250, bonus: 25, price: 250 },
-  { id: 'pack-500', coins: 500, bonus: 75, price: 500, isPopular: true },
-  { id: 'pack-1000', coins: 1000, bonus: 200, price: 1000 },
-  { id: 'pack-2500', coins: 2500, bonus: 600, price: 2500 },
-];
 
 export function BuyLxCoinsScreen() {
-  const { user } = useAuth();
-  const router = useRouter();
   const goBack = useGoBack();
-  const [selectedPack, setSelectedPack] = useState<CoinPack>(COIN_PACKS[2]);
 
-  const handleBuy = () => {
-    const totalCoins = selectedPack.coins + selectedPack.bonus;
-    const existing = getBillingOrder();
-    setBillingOrder({
-      order_type: 'coins',
-      item_id: selectedPack.id,
-      item_title: `${totalCoins} LX Coins Pack`,
-      price: selectedPack.price,
-      discount_amount: 0,
-      tax_amount: Math.round(selectedPack.price * 0.18),
-      total_amount: Math.round(selectedPack.price * 1.18),
-      user_name: user ? `${user.firstName} ${user.lastName}`.trim() : existing.user_name,
-      user_email: user?.email ?? existing.user_email,
-      user_phone: existing.user_phone ?? '',
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    router.push('/billing/payment' as any);
-  };
+  const [packs, setPacks] = useState<CoinPack[]>([]);
+  const [testMode, setTestMode] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [coins, setCoins] = useState<number | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // The packs come from the server that will honour them. The app used to
+  // hold its own copy, advertising bonuses nothing would credit.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [list, wallet] = await Promise.all([getCoinPacks(), getWalletBalance()]);
+        if (cancelled) return;
+        setPacks(list.packs);
+        setTestMode(list.testMode);
+        setSelectedId((id) => id ?? list.packs.find((p) => p.popular)?.id ?? list.packs[0]?.id ?? null);
+        setCoins(toCoins(wallet.spendablePaise));
+        setError(null);
+      } catch (err) {
+        if (!cancelled) setError((err as Error).message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  const selected = packs.find((p) => p.id === selectedId) ?? null;
+
+  const buy = useCallback(async () => {
+    if (!selected || paying) return;
+
+    setPaying(true);
+    setNotice(null);
+    try {
+      const outcome = await topUpWallet(selected.priceRupees * 100, selected.id);
+
+      if (outcome.status === 'paid') {
+        setCoins(Math.floor(outcome.walletPaise / 100));
+        const bonus = outcome.bonusPaise / 100;
+        setNotice(
+          bonus > 0
+            ? `Added ${outcome.creditedPaise / 100} coins, including ${bonus} bonus.`
+            : `Added ${outcome.creditedPaise / 100} coins.`,
+        );
+        return;
+      }
+
+      // Walking away from a payment screen is not a failure, and saying
+      // nothing is better than reporting one.
+      if (outcome.status === 'failed') setNotice(outcome.reason);
+    } catch (err) {
+      setNotice((err as Error).message);
+    } finally {
+      setPaying(false);
+    }
+  }, [selected, paying]);
+
+  if (loading) {
+    return (
+      <SafeScreenWrapper edges={['top', 'left', 'right']}>
+        <AppHeader title="Buy LX Coins" showBack onBackPress={goBack} showProfile={false} />
+        <View style={styles.centre}>
+          <ActivityIndicator color={LX.goldText} />
+        </View>
+      </SafeScreenWrapper>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeScreenWrapper edges={['top', 'left', 'right']}>
+        <AppHeader title="Buy LX Coins" showBack onBackPress={goBack} showProfile={false} />
+        <ErrorState
+          title="Could not load packs"
+          description={error}
+          onRetry={() => {
+            setLoading(true);
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </SafeScreenWrapper>
+    );
+  }
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Buy LX Coins" showBack onBackPress={goBack} />
+      <AppHeader title="Buy LX Coins" showBack onBackPress={goBack} showProfile={false} />
 
-      <View style={styles.container}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.balanceCard}>
-            <View style={styles.iconCircle}>
-              <Icon name="star" size={36} color={Colors.primary} />
-            </View>
-
-            <Text style={styles.balanceTitle}>Current LX Balance</Text>
-            <Text style={styles.balanceCoins}>250 LX Coins</Text>
-            <Text style={styles.balanceValue}>Equivalent Value: ₹250.00</Text>
+      <View style={styles.screen}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.balance}>
+            <TonalIcon icon="wallet" size={64} tone="white" iconSize={30} />
+            <Text style={styles.balanceLabel}>Your balance</Text>
+            <Text style={styles.balanceCoins}>{coins ?? 0} LX coins</Text>
+            <Text style={styles.balanceNote}>One coin is ₹1, charged by the minute.</Text>
           </View>
 
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Select LX Coins Pack</Text>
-
-            <View style={styles.packList}>
-              {COIN_PACKS.map((pack) => {
-                const isSelected = selectedPack.id === pack.id;
-
-                return (
-                  <Pressable
-                    key={pack.id}
-                    onPress={() => setSelectedPack(pack)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: isSelected }}
-                    style={({ pressed }) => [
-                      styles.packCard,
-                      isSelected && styles.packCardSelected,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View style={styles.packHeaderRow}>
-                      <View style={styles.packInfo}>
-                        <Text style={styles.packCoins}>{pack.coins} LX Coins</Text>
-                        {pack.bonus > 0 ? (
-                          <Badge label={`+${pack.bonus} Bonus LX`} variant="success" />
-                        ) : null}
-                      </View>
-
-                      {pack.isPopular && <Badge label="Most Popular" variant="warning" />}
-                    </View>
-
-                    <View style={styles.packFooterRow}>
-                      <Text style={styles.packPrice}>₹{pack.price.toLocaleString('en-IN')}</Text>
-
-                      <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
-                        {isSelected && <View style={styles.radioDot} />}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
+          {testMode && (
+            <View style={styles.testBanner}>
+              <Text style={styles.testText}>
+                Test mode — use Razorpay&apos;s test cards. No real money moves.
+              </Text>
             </View>
+          )}
+
+          {notice && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>{notice}</Text>
+            </View>
+          )}
+
+          <Text style={styles.sectionTitle}>Choose a pack</Text>
+
+          <View style={styles.packs}>
+            {packs.map((pack) => {
+              const isSelected = pack.id === selectedId;
+              return (
+                <Pressable
+                  key={pack.id}
+                  onPress={() => setSelectedId(pack.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
+                  accessibilityLabel={`${pack.totalCoins} coins for ₹${pack.priceRupees}`}
+                  style={[styles.pack, isSelected && styles.packOn]}
+                >
+                  <View style={styles.packTop}>
+                    <Text style={styles.packCoins}>{pack.coins} LX coins</Text>
+                    {pack.bonusCoins > 0 && (
+                      <Badge label={`+${pack.bonusCoins} bonus`} variant="success" />
+                    )}
+                    {pack.popular && <Badge label="Most popular" variant="tonal" />}
+                  </View>
+
+                  <View style={styles.packBottom}>
+                    <Text style={styles.packPrice}>₹{pack.priceRupees.toLocaleString('en-IN')}</Text>
+                    <View style={[styles.radio, isSelected && styles.radioOn]}>
+                      {isSelected && <View style={styles.radioDot} />}
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
+
+          <Text style={styles.fine}>
+            Coins never expire and are spent on consultations only. The ₹100 welcome credit is
+            separate and is not refundable.
+          </Text>
         </ScrollView>
 
         <StickyBottomCTA
-          label={`Buy ${selectedPack.coins + selectedPack.bonus} LX Coins — ₹${selectedPack.price}`}
-          onPress={handleBuy}
+          label={
+            paying
+              ? 'Opening checkout…'
+              : selected
+                ? `Pay ₹${selected.priceRupees.toLocaleString('en-IN')} for ${selected.totalCoins} coins`
+                : 'Choose a pack'
+          }
+          onPress={() => void buy()}
+          disabled={paying || !selected}
           testID="buy-coins-cta-button"
         />
       </View>
@@ -128,125 +197,61 @@ export function BuyLxCoinsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    position: 'relative',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: 24,
-    gap: Spacing.xl,
-  },
-  balanceCard: {
-    backgroundColor: LX.goldSofter,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    borderRadius: Radii.card,
-    padding: Spacing.lg,
+  screen: { flex: 1, backgroundColor: LX.bg },
+  centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 },
+
+  balance: {
     alignItems: 'center',
     gap: 4,
-    ...Shadows.card,
-  },
-  iconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
-  },
-  balanceTitle: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  balanceCoins: {
-    ...Typography.price,
-    fontSize: 28,
-    color: Colors.primary,
-  },
-  balanceValue: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    fontWeight: FontWeight.medium,
-  },
-  sectionBlock: {
-    gap: Spacing.md,
-  },
-  sectionTitle: {
-    ...Typography.h2,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  packList: {
-    gap: Spacing.md,
-  },
-  packCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.md,
-    ...Shadows.card,
-  },
-  packCardSelected: {
-    borderColor: Colors.primary,
+    padding: 20,
+    borderRadius: LXShape.xl,
     backgroundColor: LX.goldSofter,
   },
-  pressed: {
-    opacity: 0.85,
+  balanceLabel: { ...LXType.bodySmall, color: LX.onGoldSofter, marginTop: 4 },
+  balanceCoins: { ...LXType.headlineSmall, color: LX.onGoldSofter },
+  balanceNote: { ...LXType.bodySmall, color: LX.onGoldSofter, textAlign: 'center' },
+
+  testBanner: {
+    padding: 12,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.infoSoft,
   },
-  packHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  testText: { ...LXType.bodySmall, color: LX.onInfoSoft, textAlign: 'center' },
+
+  notice: {
+    padding: 16,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.successSoft,
   },
-  packInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
+  noticeText: { ...LXType.bodyMedium, color: LX.onSuccessSoft },
+
+  sectionTitle: { ...LXType.sectionTitle, color: LX.ink },
+  packs: { gap: 12 },
+  pack: {
+    gap: 12,
+    padding: 16,
+    borderRadius: LXShape.lg,
+    borderWidth: 1,
+    borderColor: LX.border,
+    backgroundColor: LX.surface,
   },
-  packCoins: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  packFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  packPrice: {
-    ...Typography.price,
-    fontSize: 20,
-    color: Colors.ink,
-  },
-  radioCircle: {
+  packOn: { borderColor: LX.gold, backgroundColor: LX.surfaceSunken },
+  packTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  packCoins: { ...LXType.sectionTitle, color: LX.ink },
+  packBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  packPrice: { ...LXType.title, color: LX.ink },
+  radio: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: LXShape.full,
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: LX.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioCircleSelected: {
-    borderColor: Colors.primary,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.primary,
-  },
+  radioOn: { borderColor: LX.gold },
+  radioDot: { width: 10, height: 10, borderRadius: LXShape.full, backgroundColor: LX.gold },
+
+  fine: { ...LXType.bodySmall, color: LX.inkMuted },
 });
