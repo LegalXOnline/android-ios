@@ -50,6 +50,17 @@ export const LX = {
   info: M3.info,
   infoSoft: M3.infoContainer,
   onInfoSoft: M3.onInfoContainer,
+  // A live call is the one screen that is not on the warm ground: video has
+  // to sit on near-black or the picture reads as washed out, and the controls
+  // float over it. Tokens rather than literals so the three call surfaces
+  // agree with each other.
+  stage: '#121212',
+  onStage: '#FFFFFF',
+  onStageMuted: 'rgba(255, 255, 255, 0.7)',
+  stageControl: 'rgba(255, 255, 255, 0.14)',
+  stageScrim: 'rgba(0, 0, 0, 0.55)',
+  stageEdge: 'rgba(255, 255, 255, 0.15)',
+
   nature: M3.tertiary,
   natureSoft: M3.tertiaryContainer,
   onNatureSoft: M3.onTertiaryContainer,

@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import {
   reportMediaConnected,
   type AgoraSession,
 } from '@services/consultations.service';
+import { Icon, type IconName } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
 
 import { useAgoraEngine } from './useAgoraEngine';
@@ -148,11 +148,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
   if (unavailable) {
     return (
       <View style={[styles.stage, styles.centre, { paddingTop: insets.top }]}>
-        <SymbolView
-          name={{ ios: 'video.slash', android: 'videocam_off', web: 'videocam_off' }}
-          size={34}
-          tintColor={LX.inkFaint}
-        />
+        <Icon name="videoOff" size={34} color={LX.onStageMuted} />
         <Text style={styles.title}>Calls need the installed app</Text>
         <Text style={styles.body}>
           Voice and video run on a native module that this preview cannot load.
@@ -212,11 +208,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
       <View style={[styles.controls, { paddingBottom: insets.bottom + 18 }]}>
         <ControlButton
           label={muted ? 'Unmute' : 'Mute'}
-          icon={
-            muted
-              ? { ios: 'mic.slash.fill', android: 'mic_off', web: 'mic_off' }
-              : { ios: 'mic.fill', android: 'mic', web: 'mic' }
-          }
+          icon={muted ? 'micOff' : 'mic'}
           active={muted}
           onPress={toggleMute}
         />
@@ -224,11 +216,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         {video && (
           <ControlButton
             label={cameraOff ? 'Camera on' : 'Camera off'}
-            icon={
-              cameraOff
-                ? { ios: 'video.slash.fill', android: 'videocam_off', web: 'videocam_off' }
-                : { ios: 'video.fill', android: 'videocam', web: 'videocam' }
-            }
+            icon={cameraOff ? 'videoOff' : 'video'}
             active={cameraOff}
             onPress={toggleCamera}
           />
@@ -237,7 +225,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         {video && (
           <ControlButton
             label="Flip camera"
-            icon={{ ios: 'arrow.triangle.2.circlepath.camera', android: 'flip_camera_ios', web: 'flip_camera_ios' }}
+            icon="flipCamera"
             onPress={switchCamera}
           />
         )}
@@ -249,11 +237,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
           accessibilityLabel="End call"
           style={[styles.hangUp, ending && { opacity: 0.6 }]}
         >
-          <SymbolView
-            name={{ ios: 'phone.down.fill', android: 'call_end', web: 'call_end' }}
-            size={26}
-            tintColor="#FFFFFF"
-          />
+          <Icon name="callEnd" size={26} color={LX.onStage} />
         </Pressable>
       </View>
     </View>
@@ -267,7 +251,7 @@ function ControlButton({
   onPress,
 }: {
   label: string;
-  icon: Parameters<typeof SymbolView>[0]['name'];
+  icon: IconName;
   active?: boolean;
   onPress: () => void;
 }) {
@@ -278,16 +262,16 @@ function ControlButton({
       accessibilityLabel={label}
       style={[styles.control, active && styles.controlActive]}
     >
-      <SymbolView name={icon} size={22} tintColor={active ? LX.ink : '#FFFFFF'} />
+      <Icon name={icon} size={22} color={active ? LX.ink : LX.onStage} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  stage: { flex: 1, backgroundColor: '#121212' },
+  stage: { flex: 1, backgroundColor: LX.stage },
   centre: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 },
-  title: { ...LXType.title, color: '#FFFFFF', textAlign: 'center' },
-  body: { ...LXType.body, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  title: { ...LXType.title, color: LX.onStage, textAlign: 'center' },
+  body: { ...LXType.body, color: LX.onStageMuted, textAlign: 'center' },
   secondary: {
     marginTop: 10,
     paddingHorizontal: 22,
@@ -308,8 +292,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { ...LXType.headline, color: LX.goldText },
-  name: { ...LXType.title, color: '#FFFFFF' },
-  status: { ...LXType.bodySmall, color: 'rgba(255,255,255,0.65)', textAlign: 'center', paddingHorizontal: 30 },
+  name: { ...LXType.title, color: LX.onStage },
+  status: { ...LXType.bodySmall, color: LX.onStageMuted, textAlign: 'center', paddingHorizontal: 30 },
   spinner: { marginTop: 6 },
 
   pip: {
@@ -320,9 +304,9 @@ const styles = StyleSheet.create({
     height: 150,
     borderRadius: LXShape.md,
     overflow: 'hidden',
-    backgroundColor: '#000',
+    backgroundColor: LX.stage,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: LX.stageEdge,
   },
 
   clock: {
@@ -335,9 +319,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: LXShape.full,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: LX.stageScrim,
   },
-  clockText: { ...LXType.label, color: '#FFFFFF', fontVariant: ['tabular-nums'] },
+  clockText: { ...LXType.label, color: LX.onStage, fontVariant: ['tabular-nums'] },
   clockCost: { ...LXType.label, color: LX.gold },
 
   controls: {
@@ -346,7 +330,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 14,
     paddingTop: 18,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: LX.stageScrim,
   },
   control: {
     width: 54,
@@ -354,9 +338,9 @@ const styles = StyleSheet.create({
     borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: LX.stageControl,
   },
-  controlActive: { backgroundColor: '#FFFFFF' },
+  controlActive: { backgroundColor: LX.onStage },
   hangUp: {
     width: 62,
     height: 62,

@@ -108,6 +108,15 @@ export interface ChatState {
   status: string;
   startedAt: string | null;
   endedAt: string | null;
+
+  /**
+   * What the held credit still buys. The server has always sent these; the
+   * app was dropping them, so the room could not warn before the money ran
+   * out and the client was cut off mid-sentence with no notice.
+   */
+  secondsRemaining: number;
+  lowBalance: boolean;
+  exhausted: boolean;
 }
 
 export function getMessages(consultationId: string): Promise<ChatState> {

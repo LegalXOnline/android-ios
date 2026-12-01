@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as Linking from 'expo-linking';
-import { SymbolView } from 'expo-symbols';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,7 +23,8 @@ import {
 } from '@services/consultations.service';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { useKeyboardHeight } from '@shared/hooks/useKeyboardHeight';
-import { LX, LXShape, LXType } from '@theme';
+import { Icon } from '@shared/components';
+import { LX, LXShape, LXType, M3 } from '@theme';
 
 /** How often the transcript is re-read. Matches the website's chat room. */
 const POLL_MS = 4000;
@@ -49,6 +50,7 @@ export function ChatRoomScreen({
   counterpartName?: string;
   feePerMinute?: number | null;
 }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const goBack = useGoBack('/(tabs)/talk-to-lawyer');
@@ -59,6 +61,8 @@ export function ChatRoomScreen({
   const [status, setStatus] = useState('');
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [endedAt, setEndedAt] = useState<string | null>(null);
+  const [lowBalance, setLowBalance] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -83,6 +87,8 @@ export function ChatRoomScreen({
         setStatus(state.status);
         setStartedAt(state.startedAt);
         setEndedAt(state.endedAt);
+        setLowBalance(state.lowBalance);
+        setSecondsRemaining(state.secondsRemaining);
         setError(null);
       } catch (err) {
         if (!cancelled) setError((err as Error).message);
@@ -189,13 +195,27 @@ export function ChatRoomScreen({
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      {lowBalance && !ended && (
+        <View style={styles.lowBalance}>
+          <Icon name="plusCircle" size={20} color={M3.onWarningContainer} />
+          <Text style={styles.lowBalanceText}>
+            {secondsRemaining !== null && secondsRemaining > 0
+              ? `About ${Math.ceil(secondsRemaining / 60)} min of credit left. Top up to keep going.`
+              : 'Your credit is about to run out. Top up to keep going.'}
+          </Text>
+          <Pressable
+            onPress={() => router.push('/profile/lx-coins' as Href)}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.lowBalanceCta}>Top up</Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={styles.bar}>
         <Pressable onPress={goBack} hitSlop={12} accessibilityLabel="Back" style={styles.barBtn}>
-          <SymbolView
-            name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
-            size={20}
-            tintColor={LX.ink}
-          />
+          <Icon name="chevronLeft" size={24} color={LX.ink} />
         </Pressable>
 
         <View style={styles.barText}>
@@ -252,10 +272,10 @@ export function ChatRoomScreen({
                         accessibilityLabel={`Open ${item.attachment_name}`}
                         style={styles.attachRow}
                       >
-                        <SymbolView
-                          name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }}
+                        <Icon
+                          name="paperclip"
                           size={14}
-                          tintColor={mine ? LX.onGold : LX.inkMuted}
+                          color={mine ? LX.onGold : LX.inkMuted}
                         />
                         <Text style={[styles.attachment, mine && styles.msgMine]}>
                           {item.attachment_name}
@@ -298,11 +318,7 @@ export function ChatRoomScreen({
                 {attaching ? (
                   <ActivityIndicator color={LX.gold} size="small" />
                 ) : (
-                  <SymbolView
-                    name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }}
-                    size={20}
-                    tintColor={LX.inkMuted}
-                  />
+                  <Icon name="paperclip" size={20} color={LX.inkMuted} />
                 )}
               </Pressable>
               <TextInput
@@ -322,11 +338,7 @@ export function ChatRoomScreen({
                 accessibilityLabel="Send message"
                 style={[styles.send, (!draft.trim() || sending) && styles.sendOff]}
               >
-                <SymbolView
-                  name={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }}
-                  size={18}
-                  tintColor={LX.onGold}
-                />
+                <Icon name="arrowUp" size={18} color={LX.onGold} />
               </Pressable>
             </View>
           )}
@@ -338,6 +350,18 @@ export function ChatRoomScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: LX.bg },
+  // Sits above the title bar, not inside the transcript: a warning that
+  // scrolls away with the messages is one nobody sees in time.
+  lowBalance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: M3.warningContainer,
+  },
+  lowBalanceText: { flex: 1, ...LXType.bodySmall, color: M3.onWarningContainer },
+  lowBalanceCta: { ...LXType.label, color: M3.onWarningContainer },
   flex: { flex: 1 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
@@ -384,7 +408,7 @@ const styles = StyleSheet.create({
   attach: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: LXShape.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -417,7 +441,7 @@ const styles = StyleSheet.create({
   send: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: LXShape.full,
     backgroundColor: LX.gold,
     alignItems: 'center',
     justifyContent: 'center',
