@@ -1,12 +1,16 @@
 /**
  * "Consult a lawyer before you file", on a service page.
  *
- * A wrong filing costs more to undo than it does to get right, and the people
- * on this screen are the ones least able to tell which they are about to do.
- * The advocate count is live: offering a consultation when nobody is on is
- * worse than not offering one.
+ * A filing is not a form. The wrong entity type on a GST registration, the
+ * wrong class on a trademark, a notice that misses a limitation period — each
+ * is cheap to get right beforehand and expensive to undo afterwards, and
+ * somebody filling in a questionnaire has no way to know which applies to them.
+ *
+ * The service travels with the tap: the directory says what the consultation
+ * is about and the chat opens with it already written, so the advocate is not
+ * asked to guess what document brought the client to them.
  */
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -17,7 +21,14 @@ import { LX, LXShape, LXType } from '@theme';
 
 import { getLawyers } from '@services/lawyers.service';
 
-export function ConsultBeforeFiling() {
+export function ConsultBeforeFiling({
+  serviceTitle,
+  variant = 'section',
+}: {
+  serviceTitle: string;
+  /** `section` on the service page; `inline` once they are already filling it in. */
+  variant?: 'section' | 'inline';
+}) {
   const router = useRouter();
   const [online, setOnline] = useState<number | null>(null);
 
@@ -36,30 +47,45 @@ export function ConsultBeforeFiling() {
 
   const availability =
     online === null
-      ? 'Verified advocates are available by chat, voice or video.'
+      ? null
       : online > 0
-        ? `${online} verified ${online === 1 ? 'advocate is' : 'advocates are'} online now.`
-        : 'No advocate is online right now — you can still browse and start when one is.';
+        ? `${online} advocate${online === 1 ? '' : 's'} available now`
+        : 'Nobody is online this minute — you can still browse';
+
+  const inline = variant === 'inline';
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, inline && styles.cardInline]}>
       <View style={styles.head}>
-        <TonalIcon icon="scales" size={48} tone="amber" iconSize={24} />
+        <TonalIcon icon="scales" size={inline ? 40 : 48} tone="amber" iconSize={inline ? 20 : 24} />
         <View style={styles.text}>
-          <Text style={styles.title}>Consult a lawyer before you file</Text>
-          <Text style={styles.body}>
-            A few minutes with an advocate is cheaper than correcting a filing afterwards. Ask what
-            this service covers, and whether it is the right one for your situation.
+          <Text style={[styles.title, inline && styles.titleInline]}>
+            Consult a lawyer before you file
           </Text>
+          <Text style={styles.body}>
+            {inline
+              ? `Unsure which details ${serviceTitle} needs? An advocate can check before you submit.`
+              : `${serviceTitle} has choices that are hard to reverse once submitted — the entity type, the category you register under, the dates you declare. A few minutes with an advocate first is cheaper than an amendment later.`}
+          </Text>
+
+          {availability && (
+            <View style={styles.availability}>
+              <View style={[styles.dot, online && online > 0 ? styles.dotOn : styles.dotOff]} />
+              <Text style={styles.availabilityText}>{availability}</Text>
+            </View>
+          )}
         </View>
       </View>
 
-      <Text style={styles.availability}>{availability}</Text>
-
       <SpringPressable
-        onPress={() => router.push('/(tabs)/talk-to-lawyer')}
+        onPress={() =>
+          router.push({
+            pathname: '/(tabs)/talk-to-lawyer',
+            params: { topic: serviceTitle },
+          } as Href)
+        }
         accessibilityRole="button"
-        accessibilityLabel="Talk to an advocate"
+        accessibilityLabel={`Talk to an advocate about ${serviceTitle}`}
         style={styles.cta}
       >
         <Text style={styles.ctaText}>Talk to an advocate</Text>
@@ -76,11 +102,19 @@ const styles = StyleSheet.create({
     borderRadius: LXShape.xl,
     backgroundColor: LX.goldSofter,
   },
+  cardInline: { padding: 16, borderRadius: LXShape.md, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   text: { flex: 1, gap: 4, minWidth: 0 },
   title: { ...LXType.title, color: LX.onGoldSofter },
+  titleInline: { ...LXType.sectionTitle, color: LX.onGoldSofter },
   body: { ...LXType.bodyMedium, color: LX.onGoldSofter },
-  availability: { ...LXType.bodySmall, color: LX.onGoldSofter },
+
+  availability: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  dotOn: { backgroundColor: LX.success },
+  dotOff: { backgroundColor: LX.inkFaint },
+  availabilityText: { ...LXType.bodySmall, color: LX.onGoldSofter },
+
   cta: {
     flexDirection: 'row',
     alignItems: 'center',

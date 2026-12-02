@@ -9,10 +9,23 @@ import { uploadMultipart } from './upload';
  * promotional grant and wallet is money the client actually paid. Spendable is
  * the sum, and the only figure worth showing on a card.
  */
+export interface WalletTransaction {
+  id: string;
+  type: 'credit' | 'debit';
+  /** Rupees, as the ledger stores them. */
+  amount: number;
+  balance_after: number;
+  reference_type: string | null;
+  note: string | null;
+  created_at: string;
+}
+
 export interface WalletSummary {
   freeCreditPaise: number;
   walletPaise: number;
   spendablePaise: number;
+  /** Newest first, up to 50. The server has always sent these. */
+  transactions: WalletTransaction[];
   testMode?: boolean;
 }
 

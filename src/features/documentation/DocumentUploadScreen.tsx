@@ -11,6 +11,8 @@ import {
   type ServiceDetail,
   type ServiceRequiredDoc,
 } from '@services/services.service';
+
+import { ConsultBeforeFiling } from './components/ConsultBeforeFiling';
 import { LX, LXShape, LXType } from '@theme';
 
 import { StickyBottomCTA } from '../billing/components/StickyBottomCTA';
@@ -110,6 +112,10 @@ export function DocumentUploadScreen() {
               : ''}
             . JPG, PNG or PDF up to 5 MB each.
           </Text>
+
+          {service?.title ? (
+            <ConsultBeforeFiling serviceTitle={service.title} variant="inline" />
+          ) : null}
 
           {service?.requiredDocs.map((doc) => {
             const slot = slots[doc.id] ?? { status: 'empty' as const };

@@ -45,10 +45,13 @@ export function ChatRoomScreen({
   consultationId,
   counterpartName,
   feePerMinute,
+  topic,
 }: {
   consultationId: string;
   counterpartName?: string;
   feePerMinute?: number | null;
+  /** The document this consultation started from, if any. */
+  topic?: string;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -64,7 +67,12 @@ export function ChatRoomScreen({
   const [lowBalance, setLowBalance] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
 
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(
+    // Written once, at mount. A consultation that began on a document page
+    // opens with the question in the box rather than a blank one the client
+    // has to restate — and the advocate is not left guessing what it is about.
+    topic ? `I need help with ${topic}.` : '',
+  );
   const [sending, setSending] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [loading, setLoading] = useState(true);

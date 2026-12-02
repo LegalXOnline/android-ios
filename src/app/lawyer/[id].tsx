@@ -11,7 +11,11 @@ import type { ConsultationType } from '@services/consultations.service';
 const MODES = new Set<ConsultationType>(['chat', 'voice', 'video']);
 
 export default function LawyerProfileRoute() {
-  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
+  const { id, mode, topic } = useLocalSearchParams<{
+    id: string;
+    mode?: string;
+    topic?: string;
+  }>();
 
   // A directory card can arrive with a mode already chosen; anything else in
   // the query string is ignored rather than trusted.
@@ -19,5 +23,11 @@ export default function LawyerProfileRoute() {
     ? (mode as ConsultationType)
     : undefined;
 
-  return <LawyerProfileScreen lawyerId={id ?? ''} initialMode={initialMode} />;
+  return (
+    <LawyerProfileScreen
+      lawyerId={id ?? ''}
+      initialMode={initialMode}
+      topic={typeof topic === 'string' ? topic : undefined}
+    />
+  );
 }

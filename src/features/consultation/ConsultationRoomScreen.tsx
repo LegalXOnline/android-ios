@@ -24,11 +24,14 @@ export function ConsultationRoomScreen({
   counterpartName,
   feePerMinute,
   initialType,
+  topic,
 }: {
   consultationId: string;
   counterpartName?: string;
   feePerMinute?: number | null;
   initialType: ConsultationType;
+  /** The document that brought them here, if a service page did. */
+  topic?: string;
 }) {
   const insets = useSafeAreaInsets();
   const goBack = useGoBack('/(tabs)/talk-to-lawyer');
@@ -87,6 +90,7 @@ export function ConsultationRoomScreen({
   if (type === 'chat') {
     return (
       <ChatRoomScreen
+        topic={topic}
         consultationId={consultationId}
         counterpartName={session.counterpartName ?? counterpartName}
         feePerMinute={session.feePerMinute ?? feePerMinute}

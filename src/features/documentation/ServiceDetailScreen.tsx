@@ -129,7 +129,7 @@ export function ServiceDetailScreen() {
             </Text>
           </View>
 
-          <ConsultBeforeFiling />
+          <ConsultBeforeFiling serviceTitle={service.title} />
 
           <Section title="Key details">
             {service.keyPoints.map((point) => (

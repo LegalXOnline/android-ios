@@ -54,9 +54,11 @@ interface LawyerProfileScreenProps {
   lawyerId: string;
   /** Preselected from a directory card's chat / voice / video button. */
   initialMode?: ConsultationType;
+  /** The document this consultation is about, if it started from one. */
+  topic?: string;
 }
 
-export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScreenProps) {
+export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProfileScreenProps) {
   const router = useRouter();
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
@@ -200,6 +202,9 @@ export function LawyerProfileScreen({ lawyerId, initialMode }: LawyerProfileScre
           name: result.lawyerName ?? lawyer.name,
           fee: String(currentPrice),
           type: mode,
+          // Carried the whole way from the document page, so the room opens
+          // with the question already written rather than a blank box.
+          ...(topic ? { topic } : {}),
         },
       });
     } catch (err) {

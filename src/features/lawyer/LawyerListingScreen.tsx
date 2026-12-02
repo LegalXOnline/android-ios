@@ -45,7 +45,7 @@ const SORT_LABELS: Record<LawyerSort, string> = {
 /** Tapping the sort control walks this order rather than opening a sheet. */
 const SORT_CYCLE: LawyerSort[] = ['rating', 'experience', 'price_low'];
 
-export function LawyerListingScreen() {
+export function LawyerListingScreen({ topic }: { topic?: string } = {}) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<LawyerCategory>('All');
@@ -150,10 +150,15 @@ export function LawyerListingScreen() {
     (lawyerId: string, mode?: ConsultMode) => {
       router.push({
         pathname: '/lawyer/[id]',
-        params: mode ? { id: lawyerId, mode } : { id: lawyerId },
+        params: {
+          id: lawyerId,
+          ...(mode ? { mode } : {}),
+          // Carried so the consultation opens knowing what it is about.
+          ...(topic ? { topic } : {}),
+        },
       } as Href);
     },
-    [router],
+    [router, topic],
   );
 
   /**
@@ -197,6 +202,15 @@ export function LawyerListingScreen() {
   const renderHeader = () => (
     <View style={styles.header}>
       <Text style={styles.title}>Talk to a lawyer</Text>
+
+      {topic ? (
+        <View style={styles.topic}>
+          <Icon name="document" size={18} color={LX.onGoldSofter} />
+          <Text style={styles.topicText} numberOfLines={2}>
+            About <Text style={styles.topicName}>{topic}</Text>
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.search}>
         <Icon name="search" size={24} color={LX.inkMuted} />
@@ -358,6 +372,16 @@ const styles = StyleSheet.create({
 
   header: { gap: 16, paddingTop: 24, paddingBottom: 16 },
   title: { ...LXType.display, color: LX.ink },
+  topic: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: LXShape.md,
+    backgroundColor: LX.goldSofter,
+  },
+  topicText: { flex: 1, ...LXType.bodyMedium, color: LX.onGoldSofter },
+  topicName: { ...LXType.label, color: LX.onGoldSofter },
 
   search: {
     flexDirection: 'row',
