@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import {
   AppHeader,
@@ -10,6 +11,7 @@ import {
 } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
+import { entering } from '@/theme/motion';
 
 import { getCoinPacks, topUpWallet, type CoinPack } from '@services/payment.service';
 import { getWalletBalance, toCoins } from '@services/profile.service';
@@ -119,12 +121,12 @@ export function BuyLxCoinsScreen() {
 
       <View style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.balance}>
+          <Animated.View entering={entering(0)} style={styles.balance}>
             <TonalIcon icon="wallet" size={64} tone="white" iconSize={30} />
             <Text style={styles.balanceLabel}>Your balance</Text>
             <Text style={styles.balanceCoins}>{coins ?? 0} LX coins</Text>
             <Text style={styles.balanceNote}>One coin is ₹1, charged by the minute.</Text>
-          </View>
+          </Animated.View>
 
           {testMode && (
             <View style={styles.testBanner}>
@@ -142,7 +144,7 @@ export function BuyLxCoinsScreen() {
 
           <Text style={styles.sectionTitle}>Choose a pack</Text>
 
-          <View style={styles.packs}>
+          <Animated.View entering={entering(1)} style={styles.packs}>
             {packs.map((pack) => {
               const isSelected = pack.id === selectedId;
               return (
@@ -171,7 +173,7 @@ export function BuyLxCoinsScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </Animated.View>
 
           <Text style={styles.fine}>
             Coins never expire and are spent on consultations only. The ₹100 welcome credit is

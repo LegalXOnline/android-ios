@@ -1,6 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 
 import {
@@ -14,6 +15,7 @@ import {
 } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
+import { entering } from '@/theme/motion';
 
 import {
   getWalletBalance,
@@ -55,7 +57,7 @@ export function LxCoinsScreen() {
       <AppHeader title="LX Coins" showBack onBackPress={goBack} showProfile={false} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+        <Animated.View entering={entering(0)} style={styles.card}>
           <TonalIcon icon="wallet" size={64} tone="white" iconSize={30} />
 
           <Text style={styles.label}>Available balance</Text>
@@ -77,7 +79,7 @@ export function LxCoinsScreen() {
             style={styles.buy}
             testID="lx-coins-buy-button"
           />
-        </View>
+        </Animated.View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About LX Coins</Text>
@@ -123,7 +125,7 @@ function Row({ txn, index, total }: { txn: WalletTransaction; index: number; tot
   const credit = txn.type === 'credit';
 
   return (
-    <View style={[styles.row, groupRadius(index, total)]}>
+    <Animated.View entering={entering(index)} style={[styles.row, groupRadius(index, total)]}>
       <TonalIcon
         icon={credit ? 'plusCircle' : 'phone'}
         size={40}
@@ -146,7 +148,7 @@ function Row({ txn, index, total }: { txn: WalletTransaction; index: number; tot
         label={`${credit ? '+' : '−'}${Math.round(txn.amount)} LX`}
         variant={credit ? 'success' : 'tonal'}
       />
-    </View>
+    </Animated.View>
   );
 }
 
