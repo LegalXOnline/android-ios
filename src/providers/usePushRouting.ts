@@ -57,8 +57,7 @@ export function usePushRouting(enabled: boolean): void {
     const route = routeFor(response.notification.request.content.data?.url);
     if (!route) return;
 
-    // @ts-expect-error expo-router types the union of literal routes; this is
-    // resolved from a payload and validated by routeFor above.
+    // route is resolved from a push payload and validated by routeFor above.
     router.push(route);
   }, [enabled, response, router]);
 }
