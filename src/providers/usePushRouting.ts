@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 /**
@@ -20,7 +20,7 @@ import { useEffect, useRef } from 'react';
  * Pushing a path straight from a notification would let anything that can
  * reach the push endpoint choose a screen.
  */
-function routeFor(url: unknown): { pathname: string; params?: Record<string, string> } | null {
+function routeFor(url: unknown): Href | null {
   if (typeof url !== 'string') return null;
 
   const consultation = /^\/consultation\/([0-9a-fA-F-]{36})$/.exec(url);
@@ -57,7 +57,6 @@ export function usePushRouting(enabled: boolean): void {
     const route = routeFor(response.notification.request.content.data?.url);
     if (!route) return;
 
-    // route is resolved from a push payload and validated by routeFor above.
     router.push(route);
   }, [enabled, response, router]);
 }
