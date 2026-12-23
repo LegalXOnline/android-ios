@@ -65,6 +65,7 @@ export function ChatRoomScreen({
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [endedAt, setEndedAt] = useState<string | null>(null);
   const [lowBalance, setLowBalance] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
 
   const [draft, setDraft] = useState(
@@ -79,7 +80,12 @@ export function ChatRoomScreen({
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  const ended = Boolean(endedAt) || status === 'completed' || status === 'cancelled';
+  // Exhaustion is read directly rather than waited out: settlement writes
+  // ended_at on the server the same moment, but the next poll that would pick
+  // that up is up to POLL_MS away, and a composer that still looks open for
+  // that gap invites exactly the retry the server is already correctly
+  // refusing — this just makes the refusal visible immediately instead.
+  const ended = Boolean(endedAt) || status === 'completed' || status === 'cancelled' || exhausted;
 
   // Polled rather than pushed: the transcript is the row, and a poll that
   // misses once recovers on the next tick. A dropped socket does not.
@@ -96,6 +102,7 @@ export function ChatRoomScreen({
         setStartedAt(state.startedAt);
         setEndedAt(state.endedAt);
         setLowBalance(state.lowBalance);
+        setExhausted(state.exhausted);
         setSecondsRemaining(state.secondsRemaining);
         setError(null);
       } catch (err) {

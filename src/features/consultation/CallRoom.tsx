@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  ConsultationExhaustedError,
   endConsultation,
   getAgoraSession,
   reportMediaConnected,
@@ -43,6 +44,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
     toggleMute,
     toggleCamera,
     switchCamera,
+    renewToken,
     muted,
     cameraOff,
     leave,
@@ -52,6 +54,8 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
   const [startedAt, setStartedAt] = useState<string | null>(session.startedAt);
   const [endedAt, setEndedAt] = useState<string | null>(session.endedAt);
   const [now, setNow] = useState(() => Date.now());
+  const [lowBalance, setLowBalance] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
 
   /**
    * The billing clock is the server's, not this device's.
@@ -104,6 +108,50 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
     };
   }, [startedAt, endedAt, session.consultationId]);
 
+  /**
+   * Keeps the token matching the balance for the life of the call.
+   *
+   * The server mints a token no longer than the balance can afford at the
+   * moment it is asked, not a flat hour — this is what makes that real rather
+   * than a number that was true once at the start. Renewing the live engine's
+   * credential rather than rejoining means a running call does not glitch
+   * audio or video to pick up the fresh window, and a mid-call top-up is
+   * honoured within one cycle instead of only on the next consultation.
+   *
+   * 30 seconds, comfortably inside the server's own floor for a token it is
+   * still willing to issue at all — a shorter cycle here only means the cut,
+   * when the balance does run out, lands sooner rather than later, never the
+   * other way round.
+   */
+  useEffect(() => {
+    if (!startedAt || endedAt) return;
+
+    let cancelled = false;
+    const poll = setInterval(async () => {
+      try {
+        const fresh = await getAgoraSession(session.consultationId);
+        if (cancelled) return;
+        renewToken(fresh.token);
+        setLowBalance(fresh.lowBalance);
+        if (fresh.endedAt) setEndedAt(fresh.endedAt);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ConsultationExhaustedError) {
+          // The server has already settled this consultation by the time it
+          // refuses — nothing left to renew, only to leave.
+          setExhausted(true);
+        }
+        // Any other failure: the existing token is still live until it
+        // naturally expires: the next cycle gets another chance to renew it.
+      }
+    }, 30_000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+    };
+  }, [startedAt, endedAt, session.consultationId, renewToken]);
+
   useEffect(() => {
     if (!startedAt || endedAt) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -140,6 +188,15 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
     return () => clearTimeout(t);
   }, [remoteLeft, hangUp]);
 
+  // The hard stop on an exhausted balance. A short beat so the message in the
+  // centre overlay is actually seen rather than the screen vanishing out from
+  // under the reader.
+  useEffect(() => {
+    if (!exhausted) return;
+    const t = setTimeout(() => void hangUp(), 2500);
+    return () => clearTimeout(t);
+  }, [exhausted, hangUp]);
+
   const cost =
     session.feePerMinute && seconds > 0
       ? Math.max(1, Math.ceil(seconds / 60)) * session.feePerMinute
@@ -159,6 +216,19 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         <Pressable onPress={onLeave} style={styles.secondary}>
           <Text style={styles.secondaryLabel}>Go back</Text>
         </Pressable>
+      </View>
+    );
+  }
+
+  if (exhausted) {
+    return (
+      <View style={[styles.stage, styles.centre, { paddingTop: insets.top }]}>
+        <Icon name="plusCircle" size={34} color={LX.gold} />
+        <Text style={styles.title}>Balance used up</Text>
+        <Text style={styles.body}>
+          This consultation has used all its paid time. The call is ending now — top up to start
+          another.
+        </Text>
       </View>
     );
   }
@@ -203,6 +273,13 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
           <Text style={styles.clockText}>{startedAt ? mmss(seconds) : 'Not started'}</Text>
           {cost !== null && <Text style={styles.clockCost}>₹{cost}</Text>}
         </View>
+
+        {lowBalance && (
+          <View style={styles.lowBalance}>
+            <Icon name="plusCircle" size={16} color={LX.onStage} />
+            <Text style={styles.lowBalanceText}>Running low — top up to keep talking</Text>
+          </View>
+        )}
       </View>
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + 18 }]}>
@@ -323,6 +400,20 @@ const styles = StyleSheet.create({
   },
   clockText: { ...LXType.label, color: LX.onStage, fontVariant: ['tabular-nums'] },
   clockCost: { ...LXType.label, color: LX.gold },
+  lowBalance: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    bottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: LXShape.full,
+    backgroundColor: LX.stageScrim,
+  },
+  lowBalanceText: { ...LXType.bodySmall, color: LX.onStage, flexShrink: 1 },
 
   controls: {
     flexDirection: 'row',
