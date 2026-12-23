@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, ApiError } from './api';
 import { uploadMultipart } from './upload';
 
 /**
@@ -60,10 +60,43 @@ export interface AgoraSession {
   /** Stamped when the lawyer accepts. Null means nobody answered yet. */
   startedAt: string | null;
   endedAt: string | null;
+  /**
+   * What the held credit still buys, and how long this token itself is good
+   * for. The server mints a token no longer than the balance can afford
+   * rather than a flat hour — a call does not get free time past what was
+   * paid for just because Agora's own session would have let it. A request
+   * made once the balance is exhausted does not return this shape at all:
+   * see ConsultationExhaustedError below.
+   */
+  secondsRemaining: number;
+  lowBalance: boolean;
+  tokenTtlSeconds: number;
 }
 
-export function getAgoraSession(consultationId: string): Promise<AgoraSession> {
-  return api<AgoraSession>(`/api/consultations/${consultationId}/agora-token`);
+/**
+ * Thrown by getAgoraSession when the held credit has run out.
+ *
+ * The server has already settled the consultation by the time this is
+ * thrown — the call cannot be resumed with the same token budget, only
+ * restarted after a top-up, which is why this is its own error rather than a
+ * generic failure the caller might retry.
+ */
+export class ConsultationExhaustedError extends Error {
+  constructor() {
+    super('This consultation has used all its paid time. Top up to continue.');
+    this.name = 'ConsultationExhaustedError';
+  }
+}
+
+export async function getAgoraSession(consultationId: string): Promise<AgoraSession> {
+  try {
+    return await api<AgoraSession>(`/api/consultations/${consultationId}/agora-token`);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'BALANCE_EXHAUSTED') {
+      throw new ConsultationExhaustedError();
+    }
+    throw err;
+  }
 }
 
 /**

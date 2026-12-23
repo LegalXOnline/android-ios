@@ -145,6 +145,7 @@ interface EngineState {
   toggleMute: () => void;
   toggleCamera: () => void;
   switchCamera: () => void;
+  renewToken: (token: string) => void;
   leave: () => Promise<void>;
 }
 
@@ -336,6 +337,21 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
     engine?.switchCamera();
   }, [engine]);
 
+  /**
+   * Hot-swaps the engine's credential without leaving the channel.
+   *
+   * The server now mints a token no longer than the balance can afford, so a
+   * call that is still going has to keep fetching a fresh one — this is what
+   * applies it once the caller has one, rather than rejoining and dropping
+   * both media tracks over it.
+   */
+  const renewToken = useCallback(
+    (token: string) => {
+      engine?.renewToken(token);
+    },
+    [engine],
+  );
+
   const leave = useCallback(async () => {
     if (releasedRef.current) return;
     releasedRef.current = true;
@@ -375,6 +391,7 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
     toggleMute,
     toggleCamera,
     switchCamera,
+    renewToken,
     leave,
   };
 }
