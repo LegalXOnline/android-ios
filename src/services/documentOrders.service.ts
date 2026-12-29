@@ -54,6 +54,8 @@ export interface DocumentOrderDetail extends DocumentOrder {
   underReview: boolean;
   revisionCount: number;
   maxRevisions: number;
+  rating?: number | null;
+  ratingComment?: string | null;
   counterpartyName: string | null;
   paidPaise?: number | null;
   offerCreditPaise?: number;

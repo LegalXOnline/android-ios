@@ -1,0 +1,83 @@
+/** Words and small calculations for the Order Room. No imports, so it runs under node --test. */
+
+import type { Tone } from './orderText';
+
+export function mmss(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Seconds left until `expiresAt`, never below zero. Null expiry means not started. */
+export function callCountdown(expiresAt: string | null | undefined, now: number): number {
+  if (!expiresAt) return 0;
+  const end = new Date(expiresAt).getTime();
+  if (!Number.isFinite(end)) return 0;
+  return Math.max(0, Math.floor((end - now) / 1000));
+}
+
+/**
+ * Whether the voice token should be renewed now. The server mints a token good
+ * for a fixed window; renewing a minute before it lapses keeps a live call
+ * from being dropped without rejoining.
+ */
+export function shouldRenewToken(
+  tokenExpiresAt: number,
+  now: number,
+  leadSeconds = 60,
+): boolean {
+  return now >= tokenExpiresAt - leadSeconds * 1000;
+}
+
+/** Only a quote can be paid or declined; the rest are already settled. */
+export const canPayAddon = (status: string): boolean => status === 'quoted';
+
+export function addonStatusText(status: string): { label: string; tone: Tone } {
+  switch (status) {
+    case 'quoted':
+      return { label: 'Awaiting payment', tone: 'warning' };
+    case 'paid':
+      return { label: 'Paid', tone: 'success' };
+    case 'declined':
+      return { label: 'Declined', tone: 'danger' };
+    case 'cancelled':
+      return { label: 'Withdrawn', tone: 'info' };
+    default:
+      return { label: status, tone: 'info' };
+  }
+}
+
+export function revisionStatusText(status: string): { label: string; tone: Tone } {
+  switch (status) {
+    case 'open':
+      return { label: 'Awaiting lawyer', tone: 'warning' };
+    case 'replied':
+      return { label: 'Lawyer replied', tone: 'info' };
+    case 'in_review':
+      return { label: 'With admin', tone: 'warning' };
+    case 'resolved':
+      return { label: 'Resolved', tone: 'success' };
+    default:
+      return { label: status, tone: 'info' };
+  }
+}
+
+/** How a revision's outcome reads once an admin or the lawyer has closed it. */
+export function revisionOutcomeText(outcome: string | null | undefined): string | null {
+  switch (outcome) {
+    case 'redelivered':
+      return 'A corrected document was delivered.';
+    case 'approved':
+      return 'An admin found the document correct.';
+    case 'free_revision':
+      return 'An admin ordered a free correction.';
+    case 'refund':
+      return 'An admin ordered a refund.';
+    case 'superseded':
+      return 'Replaced by a newer request.';
+    case 'closed':
+      return 'Closed.';
+    default:
+      return null;
+  }
+}
