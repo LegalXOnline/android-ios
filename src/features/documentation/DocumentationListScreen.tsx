@@ -112,7 +112,7 @@ export function DocumentationListScreen() {
     if (sortOption === 'alphabetical') {
       list = [...list].sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortOption === 'price_low') {
-      list = [...list].sort((a, b) => a.priceNumeric - b.priceNumeric);
+      list = [...list].sort((a, b) => (a.priceNumeric || Number.MAX_SAFE_INTEGER) - (b.priceNumeric || Number.MAX_SAFE_INTEGER));
     } else if (sortOption === 'price_high') {
       list = [...list].sort((a, b) => b.priceNumeric - a.priceNumeric);
     }

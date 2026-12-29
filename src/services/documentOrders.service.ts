@@ -135,15 +135,24 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const paid = await openCheckout(res.razorpay.orderId, input.serviceTitle);
   if (paid.status !== 'ok') return paid;
 
-  const verified = await api<{ order: DocumentOrder }>('/api/orders/razorpay/verify', {
-    method: 'POST',
-    body: {
-      razorpayOrderId: paid.orderId,
-      razorpayPaymentId: paid.paymentId,
-      razorpaySignature: paid.signature,
-    },
-  });
-  return { status: 'placed', orderId: verified.order.id };
+  // The money has moved. A failure from here must not read as "try again": the
+  // webhook records the order even if this call never lands.
+  try {
+    const verified = await api<{ order: DocumentOrder }>('/api/orders/razorpay/verify', {
+      method: 'POST',
+      body: {
+        razorpayOrderId: paid.orderId,
+        razorpayPaymentId: paid.paymentId,
+        razorpaySignature: paid.signature,
+      },
+    });
+    return { status: 'placed', orderId: verified.order.id };
+  } catch {
+    return {
+      status: 'failed',
+      reason: 'Payment received, but the order is not confirmed yet. Check My Orders in a few minutes. Do not pay again.',
+    };
+  }
 }
 
 export async function getDocumentOrders(): Promise<DocumentOrder[]> {

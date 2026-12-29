@@ -65,21 +65,25 @@ export function ChooseLawyerScreen() {
   const requestId = useRef(newRequestId());
   const busy = useRef(false);
 
-  const load = useCallback(async () => {
-    if (!slug) return;
-    try {
-      const data = await getServiceLawyers(slug, sort);
-      setLoadError('');
-      setLawyers(data.lawyers);
-      setGovtDuty(data.govtDuty);
-    } catch (e) {
-      setLoadError((e as Error).message);
-    }
-  }, [slug, sort]);
+  /** Bumped to read the list again: on retry, and when a price has moved. */
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!slug) return;
+    let stale = false;
+    getServiceLawyers(slug, sort)
+      .then((data) => {
+        if (stale) return;
+        setLawyers(data.lawyers);
+        setGovtDuty(data.govtDuty);
+        setLoadError('');
+      })
+      .catch((e: Error) => !stale && setLoadError(e.message));
+    return () => {
+      stale = true;
+    };
+  }, [slug, sort, version]);
 
   useEffect(() => {
     if (!slug) return;
@@ -141,7 +145,7 @@ export function ChooseLawyerScreen() {
       const err = e as ApiError;
       if (err.code === 'PRICE_CHANGED') {
         requestId.current = newRequestId();
-        await load();
+        reload();
       }
       // No reply, or a server error: the order may still have gone through.
       const unsure = !err.status || err.status >= 500;
@@ -159,7 +163,7 @@ export function ChooseLawyerScreen() {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
         {header}
-        <ErrorState description={loadError} onRetry={() => void load()} />
+        <ErrorState description={loadError} onRetry={reload} />
       </SafeScreenWrapper>
     );
   }
