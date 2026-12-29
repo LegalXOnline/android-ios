@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@services/api';
 import {
@@ -24,6 +24,12 @@ import { LX, LXShape, LXType } from '@theme';
 import { rupees, shortDateTime } from './orderText';
 import { addonStatusText, canPayAddon } from './roomText';
 
+// Add-ons whose card checkout was opened. A closed checkout may still have been
+// paid, so coins are not offered for these: that could charge twice. Paying by
+// card again is safe, since the server reuses and first checks the same payment.
+// Outside the component so that leaving the screen does not forget it.
+const cardOpened = new Set<string>();
+
 export function OrderAddonsScreen() {
   const goBack = useGoBack('/profile/orders');
   const router = useRouter();
@@ -32,10 +38,8 @@ export function OrderAddonsScreen() {
   const [addons, setAddons] = useState<Addon[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  // While a card payment is awaiting confirmation, paying again would double
-  // charge, so pay buttons for that add-on stay hidden until the server confirms.
-  const [pending, setPending] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setError('');
@@ -53,17 +57,24 @@ export function OrderAddonsScreen() {
     }, [load]),
   );
 
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
   const pay = async (addon: Addon, method: 'coins' | 'razorpay') => {
     setBusyId(addon.id);
     setNotice('');
     try {
+      if (method === 'razorpay') cardOpened.add(addon.id);
       const res = await payAddon(id, addon.id, method, addon.amountPaise, title || 'LegalX order');
       if (res.status === 'paid') setNotice('Add-on paid. Your lawyer has been notified.');
-      else if (res.status === 'pending') {
-        setPending((p) => new Set(p).add(addon.id));
-        setNotice(res.message);
-      } else if (res.status === 'failed') setNotice(res.reason);
-      // 'cancelled' leaves it as it was, silently.
+      else if (res.status === 'returned') {
+        setNotice('This add-on was no longer open, so your payment was returned as LX coins.');
+      } else if (res.status === 'pending') setNotice(res.message);
+      else if (res.status === 'failed') setNotice(res.reason);
+      else setNotice('Payment closed. If you did pay, this updates in a few minutes. Pull down to refresh.');
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
       if (code === 'PRICE_CHANGED') setNotice('The price changed. The updated amount is shown below.');
@@ -78,7 +89,7 @@ export function OrderAddonsScreen() {
   const askPay = (addon: Addon) => {
     Alert.alert(`Pay ${rupees(addon.amountPaise)}?`, addon.note ?? 'Extra work quoted by your lawyer.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'LX coins', onPress: () => void pay(addon, 'coins') },
+      ...(cardOpened.has(addon.id) ? [] : [{ text: 'LX coins', onPress: () => void pay(addon, 'coins') }]),
       { text: 'UPI / card', onPress: () => void pay(addon, 'razorpay') },
     ]);
   };
@@ -117,7 +128,11 @@ export function OrderAddonsScreen() {
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right', 'bottom']}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+      >
+        {error ? <Text style={styles.notice}>{error}</Text> : null}
         {notice ? (
           <Text style={styles.notice} accessibilityLiveRegion="polite">
             {notice}
@@ -131,7 +146,6 @@ export function OrderAddonsScreen() {
         ) : (
           addons.map((a) => {
             const state = addonStatusText(a.status);
-            const isPending = pending.has(a.id);
             return (
               <View key={a.id} style={styles.card}>
                 <View style={styles.cardTop}>
@@ -141,16 +155,11 @@ export function OrderAddonsScreen() {
                 {a.note ? <Text style={styles.body}>{a.note}</Text> : null}
                 <Text style={styles.muted}>Quoted {shortDateTime(a.createdAt)}</Text>
 
-                {a.status === 'paid' && a.returnedPaise ? (
+                {a.returnedPaise ? (
                   <Text style={styles.muted}>{rupees(a.returnedPaise)} returned to your LX coins.</Text>
                 ) : null}
 
                 {canPayAddon(a.status) ? (
-                  isPending ? (
-                    <Text style={styles.muted}>
-                      Payment is being confirmed. This will update shortly — do not pay again.
-                    </Text>
-                  ) : (
                     <View style={styles.actions}>
                       <PrimaryButton
                         label="Pay"
@@ -164,7 +173,6 @@ export function OrderAddonsScreen() {
                         disabled={busyId !== null}
                       />
                     </View>
-                  )
                 ) : null}
               </View>
             );

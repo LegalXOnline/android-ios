@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Pressable,
   StyleSheet,
@@ -26,13 +27,12 @@ import { useGoBack } from '@shared/hooks/useGoBack';
 import { useKeyboardHeight } from '@shared/hooks/useKeyboardHeight';
 import { LX, LXShape, LXType } from '@theme';
 
+import { IncomingCallBanner } from './IncomingCallBanner';
 import { newRequestId } from './orderText';
+import { mergeBySeq } from './roomText';
 
-/** Matches the order room's poll elsewhere; a missed tick recovers on the next. */
-const POLL_MS = 4000;
-
-const lastSeqOf = (rows: RoomMessage[]): number => (rows.length ? rows[rows.length - 1].seq : 0);
-const firstSeqOf = (rows: RoomMessage[]): number => (rows.length ? rows[0].seq : 0);
+/** The interval the backend asks for. A missed tick recovers on the next. */
+const POLL_MS = 5000;
 
 export function OrderChatScreen() {
   const goBack = useGoBack('/profile/orders');
@@ -44,6 +44,8 @@ export function OrderChatScreen() {
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Apart from `error`, or the next good poll would wipe a failed send's message.
+  const [pollError, setPollError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -52,15 +54,12 @@ export function OrderChatScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [callAvailable, setCallAvailable] = useState(false);
 
-  const listRef = useRef<FlatList<RoomMessage>>(null);
-  // Held across a failed send so a retry reuses the same key and cannot post twice.
-  const textIdRef = useRef<string | null>(null);
-  // The poll reads the latest seq without being re-created each time a message
-  // lands, which would reset its interval on every tick.
-  const messagesRef = useRef<RoomMessage[]>([]);
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
+  // Kept after a failed send: the same words retried keep their key, so they
+  // cannot post twice. Edited words are a new message and get a new one.
+  const failedRef = useRef<{ content: string; id: string } | null>(null);
+  // How far the poll has read. Never moved by a sent message, whose seq can be
+  // past a lawyer's message that has not been fetched yet.
+  const cursorRef = useRef<number | null>(null);
 
   // One read of the room on open tells us whether the composer is live and
   // whether a call can be placed; the message poll keeps readOnly fresh after.
@@ -82,37 +81,29 @@ export function OrderChatScreen() {
     };
   }, [id]);
 
-  const mergeNewer = useCallback((incoming: RoomMessage[]) => {
-    if (incoming.length === 0) return;
-    setMessages((prev) => {
-      const seen = new Set(prev.map((m) => m.id));
-      const added = incoming.filter((m) => !seen.has(m.id));
-      return added.length ? [...prev, ...added] : prev;
-    });
-  }, []);
-
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    let reading = false;
 
     const read = async () => {
+      if (reading || AppState.currentState === 'background') return;
+      reading = true;
       try {
-        const latest = lastSeqOf(messagesRef.current);
-        const page = await getMessages(id, latest ? { after: latest } : { limit: 50 });
+        const cursor = cursorRef.current;
+        const page = await getMessages(id, cursor === null ? { limit: 50 } : { after: cursor, limit: 50 });
         if (cancelled) return;
         setReadOnly(page.readOnly);
-        if (!latest) {
-          setMessages(page.messages);
-          setHasMore(page.hasMore);
-        } else {
-          mergeNewer(page.messages);
-        }
-        const top = lastSeqOf(page.messages);
+        if (cursor === null) setHasMore(page.hasMore);
+        setMessages((prev) => mergeBySeq(prev, page.messages));
+        const top = page.messages.at(-1)?.seq;
+        cursorRef.current = top ?? cursor ?? 0;
         if (top) void markRead(id, top).catch(() => undefined);
-        setError(null);
+        setPollError(null);
       } catch (err) {
-        if (!cancelled) setError((err as Error).message);
+        if (!cancelled) setPollError((err as Error).message);
       } finally {
+        reading = false;
         if (!cancelled) setLoading(false);
       }
     };
@@ -123,39 +114,38 @@ export function OrderChatScreen() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [id, mergeNewer]);
+  }, [id]);
 
   const loadEarlier = async () => {
-    const oldest = firstSeqOf(messages);
+    const oldest = messages[0]?.seq;
     if (!oldest) return;
     try {
       const page = await getMessages(id, { before: oldest, limit: 50 });
-      setMessages((prev) => {
-        const seen = new Set(prev.map((m) => m.id));
-        const older = page.messages.filter((m) => !seen.has(m.id));
-        return older.length ? [...older, ...prev] : prev;
-      });
+      setMessages((prev) => mergeBySeq(prev, page.messages));
       setHasMore(page.hasMore);
     } catch (err) {
-      setNotice((err as Error).message);
+      setError((err as Error).message);
     }
   };
 
   const send = useCallback(async () => {
     const content = draft.trim();
     if (!content || sending || readOnly) return;
-    if (!textIdRef.current) textIdRef.current = newRequestId();
+    const failed = failedRef.current;
+    const clientMessageId = failed?.content === content ? failed.id : newRequestId();
 
     setDraft('');
     setSending(true);
     setNotice(null);
+    setError(null);
     try {
-      const res = await sendMessage(id, { content, clientMessageId: textIdRef.current });
-      textIdRef.current = null;
-      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+      const res = await sendMessage(id, { content, clientMessageId });
+      failedRef.current = null;
+      setMessages((prev) => mergeBySeq(prev, [res.message]));
       if (res.warning) setNotice(res.warning);
     } catch (err) {
-      setDraft(content); // keep it, with the same id, so a retry is not a second message
+      failedRef.current = { content, id: clientMessageId };
+      setDraft(content);
       setError((err as Error).message);
     } finally {
       setSending(false);
@@ -173,6 +163,7 @@ export function OrderChatScreen() {
 
     setAttaching(true);
     setNotice(null);
+    setError(null);
     try {
       const up = await uploadAttachment(id, {
         uri: asset.uri,
@@ -181,7 +172,7 @@ export function OrderChatScreen() {
       });
       const clientMessageId = newRequestId();
       const sent = await sendMessage(id, { fileId: up.fileId, clientMessageId });
-      setMessages((prev) => (prev.some((m) => m.id === sent.message.id) ? prev : [...prev, sent.message]));
+      setMessages((prev) => mergeBySeq(prev, [sent.message]));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -189,15 +180,15 @@ export function OrderChatScreen() {
     }
   }, [attaching, sending, readOnly, id]);
 
-  const openAttachment = async (url: string | null) => {
-    if (!url) {
-      setNotice('That file is not available right now.');
-      return;
-    }
+  /** Links last an hour and a chat can stay open longer, so each tap asks for a new one. */
+  const openAttachment = async (message: RoomMessage) => {
     try {
+      const page = await getMessages(id, { after: message.seq - 1, limit: 1 });
+      const url = page.messages.find((m) => m.id === message.id)?.attachment?.url;
+      if (!url) throw new Error('That file is not available right now.');
       await Linking.openURL(url);
-    } catch {
-      setNotice('Could not open that file.');
+    } catch (err) {
+      setError((err as Error).message);
     }
   };
 
@@ -216,7 +207,7 @@ export function OrderChatScreen() {
         {callAvailable ? (
           <Pressable
             onPress={() =>
-              router.push({ pathname: '/orders/[id]/call', params: { id } } as unknown as Href)
+              router.push({ pathname: '/orders/[id]/call', params: { id, start: '1', ...(name ? { name } : {}) } } as unknown as Href)
             }
             accessibilityLabel="Voice call"
             accessibilityRole="button"
@@ -227,29 +218,34 @@ export function OrderChatScreen() {
         ) : null}
       </View>
 
+      <IncomingCallBanner orderId={id} name={name} enabled={!readOnly} />
+
       {loading ? (
         <View style={styles.centre}>
           <ActivityIndicator color={LX.gold} size="large" />
         </View>
       ) : (
         <View style={[styles.flex, { paddingBottom: keyboard }]}>
-          <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={(m) => m.id}
-            contentContainerStyle={styles.list}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-            ListHeaderComponent={
-              hasMore ? (
-                <Pressable onPress={() => void loadEarlier()} style={styles.earlier}>
-                  <Text style={styles.earlierText}>Load earlier messages</Text>
-                </Pressable>
-              ) : null
-            }
-            ListEmptyComponent={
+          {messages.length === 0 ? (
+            <View style={styles.flex}>
               <Text style={styles.empty}>
                 No messages yet. Share details and documents with your lawyer here.
               </Text>
+            </View>
+          ) : null}
+          {/* Inverted, so it opens on the newest message and stays put when older ones load. */}
+          <FlatList
+            inverted
+            style={messages.length === 0 ? styles.hidden : undefined}
+            data={[...messages].reverse()}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            ListFooterComponent={
+              hasMore ? (
+                <Pressable onPress={() => void loadEarlier()} accessibilityRole="button" style={styles.earlier}>
+                  <Text style={styles.earlierText}>Load earlier messages</Text>
+                </Pressable>
+              ) : null
             }
             renderItem={({ item }) => (
               <View style={[styles.row, item.mine ? styles.rowMine : styles.rowTheirs]}>
@@ -259,7 +255,7 @@ export function OrderChatScreen() {
                   ) : null}
                   {item.attachment ? (
                     <Pressable
-                      onPress={() => void openAttachment(item.attachment?.url ?? null)}
+                      onPress={() => void openAttachment(item)}
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${item.attachment.name}`}
                       style={styles.attachRow}
@@ -286,9 +282,9 @@ export function OrderChatScreen() {
               {notice}
             </Text>
           ) : null}
-          {error ? (
+          {error || pollError ? (
             <Text style={styles.error} accessibilityRole="alert">
-              {error}
+              {error ?? pollError}
             </Text>
           ) : null}
 
@@ -363,7 +359,8 @@ const styles = StyleSheet.create({
   barTitle: { ...LXType.titleSmall, color: LX.ink },
   barMeta: { ...LXType.bodySmall, fontSize: 12, color: LX.inkMuted },
 
-  list: { padding: 14, gap: 8, flexGrow: 1 },
+  hidden: { display: 'none' },
+  list: { padding: 14, gap: 8 },
   earlier: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
   earlierText: { ...LXType.label, color: LX.goldText },
   empty: {

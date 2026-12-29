@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -34,10 +34,11 @@ import {
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
+import { IncomingCallBanner } from './IncomingCallBanner';
 import { canCancel, canDownload, rupees, shortDateTime, statusText, titleFromSlug } from './orderText';
 import { revisionOutcomeText, revisionStatusText } from './roomText';
 
-type Panel = null | 'revision' | 'review' | 'report' | 'rate';
+type Panel = null | 'revision' | 'review' | 'report';
 
 export function OrderDetailScreen() {
   const goBack = useGoBack('/profile/orders');
@@ -55,6 +56,8 @@ export function OrderDetailScreen() {
   const [panel, setPanel] = useState<Panel>(null);
   const [noteText, setNoteText] = useState('');
   const [ratingValue, setRatingValue] = useState(0);
+  const [ratingComment, setRatingComment] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -64,13 +67,9 @@ export function OrderDetailScreen() {
       setOrder(data.order);
       setTimeline(data.timeline);
       setFiles(canDownload(data.order.status) ? await getDeliverables(id) : []);
-      // The room read fails for a brand-new order with no lawyer; that is fine.
-      try {
-        const r = await getRoom(id);
-        setRoom(r.room);
-      } catch {
-        setRoom(null);
-      }
+      // Last, so a room that will not load still leaves the order on screen,
+      // with the error above it rather than buttons quietly missing.
+      setRoom((await getRoom(id)).room);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -88,10 +87,10 @@ export function OrderDetailScreen() {
     setRefreshing(false);
   };
 
-  const closePanel = () => {
-    setPanel(null);
+  /** Each panel starts empty, so a complaint is never sent as a revision note. */
+  const togglePanel = (next: Panel) => {
+    setPanel(panel === next ? null : next);
     setNoteText('');
-    setRatingValue(0);
   };
 
   /** Links are signed and short-lived, so a fresh one is fetched on each tap. */
@@ -112,10 +111,12 @@ export function OrderDetailScreen() {
     try {
       await fn();
       setNotice(done);
-      closePanel();
+      togglePanel(null);
     } catch (e) {
       setNotice((e as Error).message);
     }
+    // The message is at the top, and the button may be well below it.
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
     await load();
     setWorking(false);
   };
@@ -179,7 +180,9 @@ export function OrderDetailScreen() {
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right', 'bottom']}>
       {header}
+      <IncomingCallBanner orderId={id} name={name} enabled={lawyerThere && !room?.readOnly} />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
@@ -227,17 +230,15 @@ export function OrderDetailScreen() {
                 <PrimaryButton
                   label="Voice call"
                   variant="tonal"
-                  onPress={() => go('/orders/[id]/call', { id, ...(name ? { name } : {}) })}
+                  onPress={() => go('/orders/[id]/call', { id, start: '1', ...(name ? { name } : {}) })}
                   style={styles.grow}
                 />
               ) : null}
             </View>
-            {room && room.openAddons > 0 ? (
-              <SecondaryButton
-                label={`Extra work to approve (${room.openAddons})`}
-                onPress={() => go('/orders/[id]/addons', { id, title })}
-              />
-            ) : null}
+            <SecondaryButton
+              label={room?.openAddons ? `Extra work to approve (${room.openAddons})` : 'Extra work and payments'}
+              onPress={() => go('/orders/[id]/addons', { id, title })}
+            />
           </View>
         ) : null}
 
@@ -256,14 +257,14 @@ export function OrderDetailScreen() {
             {room.actions.requestRevision ? (
               <SecondaryButton
                 label="Request a change"
-                onPress={() => setPanel(panel === 'revision' ? null : 'revision')}
+                onPress={() => togglePanel('revision')}
                 disabled={working}
               />
             ) : null}
             {room.actions.requestReview ? (
               <SecondaryButton
                 label="Ask an admin to review"
-                onPress={() => setPanel(panel === 'review' ? null : 'review')}
+                onPress={() => togglePanel('review')}
                 disabled={working}
               />
             ) : null}
@@ -343,18 +344,19 @@ export function OrderDetailScreen() {
             <AppTextInput
               label="A few words (optional)"
               optional
-              value={noteText}
-              onChangeText={setNoteText}
+              value={ratingComment}
+              onChangeText={setRatingComment}
               multiline
             />
             <PrimaryButton
               label="Submit rating"
               disabled={ratingValue < 1 || working}
-              loading={working && panel === 'rate'}
-              onPress={() => {
-                setPanel('rate');
-                void act(() => rateOrder(id, ratingValue, noteText.trim() || undefined), 'Thanks for your rating.');
-              }}
+              onPress={() =>
+                void act(
+                  () => rateOrder(id, ratingValue, ratingComment.trim() || undefined),
+                  'Thanks for your rating.',
+                )
+              }
             />
           </View>
         ) : null}
@@ -378,7 +380,7 @@ export function OrderDetailScreen() {
         {canReport ? (
           <>
             <Pressable
-              onPress={() => setPanel(panel === 'report' ? null : 'report')}
+              onPress={() => togglePanel('report')}
               accessibilityRole="button"
               style={styles.reportLink}
             >

@@ -8,12 +8,20 @@ export function mmss(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Seconds left until `expiresAt`, never below zero. Null expiry means not started. */
-export function callCountdown(expiresAt: string | null | undefined, now: number): number {
-  if (!expiresAt) return 0;
-  const end = new Date(expiresAt).getTime();
-  if (!Number.isFinite(end)) return 0;
-  return Math.max(0, Math.floor((end - now) / 1000));
+/** Whole seconds until `endsAt`, never below zero. Both are this phone's clock. */
+export function secondsLeft(endsAt: number, now: number): number {
+  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+/**
+ * Chat rows in the server's order, each once. A sent message comes back before
+ * the poll has delivered what the lawyer wrote just ahead of it, so appending
+ * would show the two the wrong way round.
+ */
+export function mergeBySeq<T extends { id: string; seq: number }>(have: T[], incoming: T[]): T[] {
+  const seen = new Set(have.map((m) => m.id));
+  const added = incoming.filter((m) => !seen.has(m.id));
+  return added.length ? [...have, ...added].sort((a, b) => a.seq - b.seq) : have;
 }
 
 /**

@@ -173,9 +173,9 @@ export interface CallToken {
 }
 
 /**
- * Starts a call, or answers/renews one. Pass `callId` to renew the token of a
- * call already in progress (required well before the token expires, or the
- * server drops the call); omit it to start or answer.
+ * With `callId` it joins or renews that call and nothing else: CALL_ENDED if it
+ * is over. Without one it starts a call and rings the lawyer, so only a tap on
+ * "Voice call" may omit it.
  */
 export function callToken(orderId: string, callId?: string): Promise<CallToken> {
   return api<CallToken>(`/api/orders/${encodeURIComponent(orderId)}/call/token`, {
@@ -230,10 +230,12 @@ export function getAddons(orderId: string): Promise<{ addons: Addon[] }> {
 }
 
 export type PayAddonResult =
-  | { status: 'paid'; addon: Addon }
+  | { status: 'paid' }
+  /** The card paid something no longer owed, so the money came back as coins. */
+  | { status: 'returned' }
   | { status: 'cancelled' }
   | { status: 'pending'; message: string }
-  | { status: 'failed'; reason: string; amountPaise?: number };
+  | { status: 'failed'; reason: string };
 
 /**
  * Pays an add-on with coins or card.
@@ -256,7 +258,7 @@ export async function payAddon(
     { method: 'POST', body: { payMethod, expectedAmountPaise } },
   );
 
-  if (res.paid && res.addon) return { status: 'paid', addon: res.addon };
+  if (res.paid) return { status: 'paid' };
   if (!res.razorpay) return { status: 'failed', reason: 'This add-on could not be paid right now.' };
 
   const paid = await openCheckout(res.razorpay.orderId, `${serviceTitle} — add-on`);
@@ -275,7 +277,7 @@ export async function payAddon(
         },
       },
     );
-    return { status: 'paid', addon: verified.addon };
+    return { status: verified.returnedAsCoins ? 'returned' : 'paid' };
   } catch {
     return {
       status: 'pending',

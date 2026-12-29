@@ -1,17 +1,17 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@services/api';
-import { callToken, endCall, type CallToken } from '@services/orderRoom.service';
+import { callToken, endCall, getCall, type CallToken } from '@services/orderRoom.service';
 import type { AgoraSession } from '@services/consultations.service';
 import { Icon } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
 import { useAgoraEngine } from '../consultation/useAgoraEngine';
-import { callCountdown, mmss, shouldRenewToken } from './roomText';
+import { mmss, secondsLeft, shouldRenewToken } from './roomText';
 
 /**
  * A voice call on an order. The lawyer takes the same call from the website;
@@ -21,7 +21,9 @@ import { callCountdown, mmss, shouldRenewToken } from './roomText';
  */
 export function OrderCallScreen() {
   const goBack = useGoBack('/profile/orders');
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  // `start` comes only from the Voice call button. A tapped notification has
+  // none, so an old one says the call ended instead of ringing the lawyer.
+  const { id, name, start } = useLocalSearchParams<{ id: string; name?: string; start?: string }>();
 
   const [token, setToken] = useState<CallToken | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,8 +34,16 @@ export function OrderCallScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const tok = await callToken(id);
-        if (!cancelled) setToken(tok);
+        const { call } = await getCall(id);
+        if (cancelled) return;
+        if (!call && !start) {
+          setProblem('That call has already ended.');
+          return;
+        }
+        const tok = await callToken(id, call?.id);
+        // Left while it was connecting: do not leave the lawyer's phone ringing.
+        if (cancelled) void endCall(id, tok.callId).catch(() => undefined);
+        else setToken(tok);
       } catch (err) {
         if (!cancelled) setProblem(callProblem(err));
       } finally {
@@ -43,7 +53,7 @@ export function OrderCallScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, start]);
 
   if (loading) {
     return (
@@ -58,7 +68,7 @@ export function OrderCallScreen() {
     return (
       <View style={[styles.stage, styles.centre]}>
         <Icon name="phone" size={34} color={LX.onStageMuted} />
-        <Text style={styles.title}>Can’t start the call</Text>
+        <Text style={styles.title}>{token ? 'Call ended' : 'Can’t start the call'}</Text>
         <Text style={styles.body}>{problem ?? 'Please try again from the order.'}</Text>
         <Pressable onPress={goBack} style={styles.secondary}>
           <Text style={styles.secondaryLabel}>Go back</Text>
@@ -67,7 +77,9 @@ export function OrderCallScreen() {
     );
   }
 
-  return <OrderCall orderId={id} first={token} counterpart={name ?? null} onLeave={goBack} />;
+  return (
+    <OrderCall orderId={id} first={token} counterpart={name ?? null} onLeave={goBack} onEnded={setProblem} />
+  );
 }
 
 function callProblem(err: unknown): string {
@@ -93,11 +105,14 @@ function OrderCall({
   first,
   counterpart,
   onLeave,
+  onEnded,
 }: {
   orderId: string;
   first: CallToken;
   counterpart: string | null;
   onLeave: () => void;
+  /** The call is over for a reason worth saying. */
+  onEnded: (reason: string) => void;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -124,89 +139,94 @@ function OrderCall({
     useAgoraEngine(session);
 
   const callId = first.callId;
-  const [expiresAt, setExpiresAt] = useState<string | null>(first.expiresAt);
-  const [remainingTotal, setRemainingTotal] = useState(first.remainingSeconds);
+  const startRemaining = first.remainingSeconds;
+  const [answered, setAnswered] = useState(first.status === 'active');
+  // Counted from the server's seconds, not its clock time: a phone whose clock
+  // is a few minutes off would otherwise cut the call short.
+  const [endsAt, setEndsAt] = useState(() => Date.now() + startRemaining * 1000);
   const [now, setNow] = useState(() => Date.now());
-  const [ending, setEnding] = useState(false);
-  const [ended, setEnded] = useState(false);
   const tokenExpiresAtRef = useRef(0);
   useEffect(() => {
     tokenExpiresAtRef.current = Date.now() + first.tokenExpiresInSeconds * 1000;
   }, [first.tokenExpiresInSeconds]);
 
-  const hangUp = useCallback(async () => {
-    if (ending) return;
-    setEnding(true);
-    try {
-      await leave();
-    } finally {
-      try {
-        await endCall(orderId, callId);
-      } catch {
-        // Leaving locally already happened; the server reaps a stray call itself.
-      }
-      onLeave();
-    }
-  }, [ending, leave, orderId, callId, onLeave]);
+  // However this screen closes (End, the back button, a finished call), the
+  // server is told. Otherwise the lawyer keeps ringing, or free minutes keep going.
+  useEffect(
+    () => () => {
+      void endCall(orderId, callId).catch(() => undefined);
+    },
+    [orderId, callId],
+  );
 
-  // One ticking clock for the whole screen.
+  const hangUp = () => {
+    void leave();
+    onLeave();
+  };
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  // Keep the token alive. The server mints a short-lived token and drops the
-  // call if it is not renewed before it lapses; renewing the live engine's
-  // credential avoids a rejoin that would cut the audio.
+  // Whether it was answered, and whether it is over, are the server's to say.
   useEffect(() => {
-    if (ended) return;
     let cancelled = false;
-    const poll = setInterval(async () => {
+    const t = setInterval(
+      async () => {
+        try {
+          const state = await getCall(orderId);
+          if (cancelled) return;
+          if (state.call?.id !== callId) {
+            onEnded(answered ? 'The call has ended.' : 'Your lawyer did not answer. You can leave a message in the chat.');
+          } else if (state.call.status === 'active') {
+            setAnswered(true);
+            setEndsAt(Date.now() + state.remainingSeconds * 1000);
+          }
+        } catch {
+          // The audio is still up; the next tick asks again.
+        }
+      },
+      answered ? 15_000 : 3_000,
+    );
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [answered, orderId, callId, onEnded]);
+
+  // The server drops the call if the token lapses. Renewing the live engine's
+  // token avoids a rejoin that would cut the audio.
+  useEffect(() => {
+    let cancelled = false;
+    const t = setInterval(async () => {
       if (!shouldRenewToken(tokenExpiresAtRef.current, Date.now())) return;
       try {
         const fresh = await callToken(orderId, callId);
         if (cancelled) return;
         renewToken(fresh.token);
         tokenExpiresAtRef.current = Date.now() + fresh.tokenExpiresInSeconds * 1000;
-        setExpiresAt(fresh.expiresAt);
-        setRemainingTotal(fresh.remainingSeconds);
       } catch (err) {
-        if (cancelled) return;
-        const code = err instanceof ApiError ? err.code : undefined;
-        if (code === 'FREE_MINUTES_USED' || code === 'CALL_ENDED' || code === 'ROOM_CLOSED') {
-          setEnded(true);
-        }
-        // Any other failure: the current token is still valid; the next cycle retries.
+        if (!cancelled && err instanceof ApiError && err.status === 409) onEnded(callProblem(err));
+        // Anything else: the current token still works, so the next tick retries.
       }
     }, 15_000);
     return () => {
       cancelled = true;
-      clearInterval(poll);
+      clearInterval(t);
     };
-  }, [ended, orderId, callId, renewToken]);
+  }, [orderId, callId, renewToken, onEnded]);
 
-  const left = expiresAt ? callCountdown(expiresAt, now) : remainingTotal;
-
-  // The free budget ran out, the other side hung up, or the server closed the
-  // call: leave once, cleanly. Deferred a tick so the hang-up's own state
-  // change does not run inside the effect body.
+  const left = answered ? secondsLeft(endsAt, now) : startRemaining;
+  const outOfTime = answered && left === 0;
   useEffect(() => {
-    if (!(expiresAt && left <= 0) || ending) return;
-    const t = setTimeout(() => void hangUp(), 0);
+    if (!outOfTime && !remoteLeft) return;
+    const t = setTimeout(
+      () => onEnded(outOfTime ? 'The free call time for this order has been used up.' : 'Your lawyer left the call.'),
+      1200,
+    );
     return () => clearTimeout(t);
-  }, [expiresAt, left, ending, hangUp]);
-
-  useEffect(() => {
-    if (!remoteLeft || ending) return;
-    const t = setTimeout(() => void hangUp(), 1200);
-    return () => clearTimeout(t);
-  }, [remoteLeft, ending, hangUp]);
-
-  useEffect(() => {
-    if (!ended || ending) return;
-    const t = setTimeout(() => void hangUp(), 0);
-    return () => clearTimeout(t);
-  }, [ended, ending, hangUp]);
+  }, [outOfTime, remoteLeft, onEnded]);
 
   if (unavailable) {
     return (
@@ -248,7 +268,7 @@ function OrderCall({
 
         <View style={styles.clock}>
           <Text style={styles.clockText}>{mmss(left)}</Text>
-          <Text style={styles.clockNote}>{expiresAt ? 'left' : 'free'}</Text>
+          <Text style={styles.clockNote}>{answered ? 'left' : 'free'}</Text>
         </View>
       </View>
 
@@ -262,11 +282,10 @@ function OrderCall({
           <Icon name={muted ? 'micOff' : 'mic'} size={22} color={muted ? LX.ink : LX.onStage} />
         </Pressable>
         <Pressable
-          onPress={() => void hangUp()}
-          disabled={ending}
+          onPress={hangUp}
           accessibilityRole="button"
           accessibilityLabel="End call"
-          style={[styles.hangUp, ending && { opacity: 0.6 }]}
+          style={styles.hangUp}
         >
           <Icon name="callEnd" size={26} color={LX.onStage} />
         </Pressable>

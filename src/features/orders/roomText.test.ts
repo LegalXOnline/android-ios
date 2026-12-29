@@ -3,11 +3,12 @@ import { test } from 'node:test';
 
 import {
   addonStatusText,
-  callCountdown,
   canPayAddon,
+  mergeBySeq,
   mmss,
   revisionOutcomeText,
   revisionStatusText,
+  secondsLeft,
   shouldRenewToken,
 } from './roomText.ts';
 
@@ -18,11 +19,17 @@ test('mmss pads minutes and seconds and never goes negative', () => {
   assert.equal(mmss(-5), '00:00');
 });
 
-test('call countdown is the whole seconds left, floored at zero', () => {
-  const now = Date.UTC(2026, 0, 1, 0, 0, 0);
-  assert.equal(callCountdown(new Date(now + 90_000).toISOString(), now), 90);
-  assert.equal(callCountdown(new Date(now - 10_000).toISOString(), now), 0);
-  assert.equal(callCountdown(null, now), 0);
+test('the countdown never goes below zero', () => {
+  assert.equal(secondsLeft(90_000, 0), 90);
+  assert.equal(secondsLeft(0, 10_000), 0);
+});
+
+test('a lawyer message that arrives after my own reply still lands before it', () => {
+  const mine = { id: 'mine', seq: 12 };
+  const theirs = { id: 'theirs', seq: 11 };
+  assert.deepEqual(mergeBySeq([{ id: 'a', seq: 5 }, mine], [theirs, mine]).map((m) => m.id), ['a', 'theirs', 'mine']);
+  const same = [mine];
+  assert.equal(mergeBySeq(same, [mine]), same);
 });
 
 test('a token is renewed once it is within the lead window of expiry', () => {
