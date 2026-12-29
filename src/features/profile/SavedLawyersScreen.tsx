@@ -115,7 +115,7 @@ export function SavedLawyersScreen() {
   if (loading) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} />
+        <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} showProfile={false} />
         <LoadingIndicator />
       </SafeScreenWrapper>
     );
@@ -124,7 +124,7 @@ export function SavedLawyersScreen() {
   if (error) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} />
+        <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} showProfile={false} />
         <ErrorState description={error} onRetry={() => { setLoading(true); reload(); }} />
       </SafeScreenWrapper>
     );
@@ -132,7 +132,7 @@ export function SavedLawyersScreen() {
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} />
+      <AppHeader title="Saved Lawyers" showBack onBackPress={goBack} showProfile={false} />
 
       <FlatList
         data={lawyers}

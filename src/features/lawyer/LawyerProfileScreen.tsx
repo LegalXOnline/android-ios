@@ -234,7 +234,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
               accessibilityLabel={saved ? 'Remove saved advocate' : 'Save advocate'}
               style={styles.topButton}
             >
-              <Icon name="heart" size={24} color={saved ? LX.danger : LX.ink} />
+              <Icon name="heart" size={24} color={saved ? LX.danger : LX.ink} filled={saved} />
             </Pressable>
           </View>
 

@@ -1,4 +1,4 @@
-import { LX, LXFont } from '@theme';
+import { LX } from '@theme';
 
 /**
  * The auth flow's surface, mapped onto the app's.
@@ -34,5 +34,3 @@ export const Auth = {
   dangerSurface: LX.dangerSoft,
   onDangerSurface: LX.onDangerSoft,
 } as const;
-
-export const AuthFont = LXFont;

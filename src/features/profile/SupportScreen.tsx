@@ -1,665 +1,398 @@
-import * as DocumentPicker from 'expo-document-picker';
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppHeader,
+import {
+  getTickets,
+  openTicket,
+  replyToTicket,
+  TICKET_CATEGORIES,
+  type SupportTicket,
+  type TicketCategory,
+  type TicketStatus,
+} from '@services/account.service';
+import { openEmail, openWhatsApp, SUPPORT_EMAIL } from '@services/contact';
+import {
+  AppHeader,
   AppTextInput,
   Badge,
   Chip,
   EmptyState,
+  ErrorState,
   FaqAccordion,
+  Icon,
+  ListGroup,
+  ListRow,
+  LoadingIndicator,
   PrimaryButton,
   SafeScreenWrapper,
-  SecondaryButton,
-  type BadgeVariant, Icon } from '@shared/components';
-import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+  type BadgeVariant,
+} from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
-import {
-  getTickets, openTicket, replyToTicket, type SupportTicket,
-} from '@services/account.service';
+import { useKeyboardHeight } from '@shared/hooks/useKeyboardHeight';
+import { LX, LXShape, LXType } from '@theme';
 
-import {
-  type SupportTicketPayload,
-  type TicketCategory,
-  type TicketStatus,
-} from './profile.placeholder';
+const TONE: Record<TicketStatus, BadgeVariant> = {
+  Open: 'warning',
+  'In Progress': 'info',
+  Resolved: 'success',
+  Closed: 'offline',
+};
 
-/** The API's ticket, with its timestamps rendered for display. */
-function toRow(t: SupportTicket) {
-  const when = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  return {
-    ...t,
-    date: when(t.date),
-    messages: t.messages.map((m) => ({ ...m, time: when(m.time) })),
-  };
-}
-
-const TICKET_CATEGORIES: TicketCategory[] = [
-  'Payments',
-  'Documents',
-  'Verification',
-  'Consultation',
-  'Account',
-  'Other',
+const FAQ_ITEMS = [
+  {
+    id: 'download',
+    question: 'Where do I download my document?',
+    answer:
+      'Open Account, then My Orders, and choose the order. The download button appears once your lawyer has delivered it, and stays there after you approve it.',
+  },
+  {
+    id: 'consultation',
+    question: 'How is a consultation charged?',
+    answer:
+      "By the minute, at the rate on the advocate's profile, from your LX coins. The clock starts when the advocate joins. If nobody answers, you are not charged.",
+  },
+  {
+    id: 'cancel',
+    question: 'Can I cancel a document order?',
+    answer:
+      'Yes, for a full refund, until a lawyer accepts it. After delivery you can ask for a change, and if you still disagree, ask an admin to review it.',
+  },
+  {
+    id: 'problem',
+    question: 'Something went wrong with a payment or an order',
+    answer:
+      'For an order, open it and tap Report a problem. For anything else, write to us here or on WhatsApp, with the date and amount if it is about money.',
+  },
 ];
 
+const day = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+type Tab = 'help' | 'new' | 'tickets';
+
 export function SupportScreen() {
-  const goBack = useGoBack();
+  const goBack = useGoBack('/profile');
+  const [tab, setTab] = useState<Tab>('help');
+  const [tickets, setTickets] = useState<SupportTicket[] | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'faq' | 'create' | 'my_tickets'>('faq');
+  const load = useCallback(
+    () =>
+      getTickets().then(
+        (rows) => {
+          setTickets(rows);
+          setError('');
+        },
+        (e: Error) => setError(e.message),
+      ),
+    [],
+  );
 
-  const [selectedCategory, setSelectedCategory] = useState<TicketCategory>('Payments');
-  const [subject, setSubject] = useState('');
-  const [description, setDescription] = useState('');
-  const [attachedFile, setAttachedFile] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
-  const [tickets, setTickets] = useState<SupportTicketPayload[]>([]);
-  const [ticketFilter, setTicketFilter] = useState<'All' | TicketStatus>('All');
-  const [selectedTicket, setSelectedTicket] = useState<SupportTicketPayload | null>(null);
-  const [replyText, setReplyText] = useState('');
-
-  const [toastNotice, setToastNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  // Bumping the token re-runs the effect; the work stays inline because
-  // setState from a callback an effect invokes is a cascading render.
-  const [reloadToken, setReloadToken] = useState(0);
-  const reloadTickets = useCallback(() => setReloadToken((n) => n + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const rows = (await getTickets()).map(toRow) as SupportTicketPayload[];
-        if (!cancelled) setTickets(rows);
-      } catch {
-        // Leaves the list as it is. An empty list is the honest default.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadToken]);
-
-  const filteredTickets = tickets.filter((t) => {
-    if (ticketFilter === 'All') return true;
-    return t.status.toLowerCase() === ticketFilter.toLowerCase();
-  });
-
-  const getStatusBadgeVariant = (status: TicketStatus): BadgeVariant => {
-    switch (status) {
-      case 'Open':
-        return 'warning';
-      case 'In Progress':
-        return 'default';
-      case 'Resolved':
-        return 'success';
-      case 'Closed':
-        return 'danger';
-      default:
-        return 'default';
-    }
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   };
 
-  const handlePickAttachment = async () => {
-    try {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/jpeg', 'image/png'],
-      });
-      if (!res.canceled && res.assets && res.assets.length > 0) {
-        setAttachedFile(res.assets[0].name);
-      }
-    } catch {
-      setAttachedFile('Attachment_Screenshot.png');
-    }
+  const go = (next: Tab) => {
+    setNotice('');
+    setTab(next);
   };
 
-  const handleCreateTicket = async () => {
-    if (!subject.trim() || !description.trim()) {
-      setToastNotice('Please fill in both subject and description.');
-      setTimeout(() => setToastNotice(''), 3000);
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await openTicket({
-        category: selectedCategory,
-        subject: subject.trim(),
-        description: description.trim(),
-      });
-      // Re-read rather than guess at the row: the id, the date and the status
-      // are the server's to decide.
-      reloadTickets();
-      setSubject('');
-      setDescription('');
-      setAttachedFile(null);
-      setToastNotice('Support ticket submitted successfully!');
-      setActiveTab('my_tickets');
-    } catch (e) {
-      setToastNotice((e as Error)?.message ?? 'Could not submit that ticket.');
-    } finally {
-      setBusy(false);
-      setTimeout(() => setToastNotice(''), 3000);
-    }
+  const contact = async (opening: Promise<boolean>, other: string) => {
+    setNotice('');
+    if (!(await opening)) setNotice(`Could not open that on this phone. ${other}`);
   };
 
-  const handleSendReply = async () => {
-    if (!replyText.trim() || !selectedTicket || busy) return;
-
-    const text = replyText.trim();
-    setReplyText('');
-    setBusy(true);
-    try {
-      const msg = await replyToTicket(selectedTicket.id, text);
-      const shown = {
-        ...msg,
-        time: new Date(msg.time).toLocaleDateString('en-IN', {
-          day: 'numeric', month: 'short', year: 'numeric',
-        }),
-      };
-      const updated = { ...selectedTicket, messages: [...selectedTicket.messages, shown] };
-      setSelectedTicket(updated);
-      setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-    } catch (e) {
-      // Put the text back so it is not lost to a failed send.
-      setReplyText(text);
-      setToastNotice((e as Error)?.message ?? 'Could not send that.');
-      setTimeout(() => setToastNotice(''), 3000);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const FAQ_ITEMS = [
-    {
-      id: 'faq-1',
-      question: 'How do I download my draft or verified legal documents?',
-      answer:
-        'Once your document order status shows "Completed", navigate to Account → My Orders to download your official PDF copy directly.',
-    },
-    {
-      id: 'faq-2',
-      question: 'What happens during a 1-on-1 Advocate Consultation?',
-      answer:
-        'You will connect directly with your selected enrolled Advocate via text chat, voice call, or video call for 15 minutes to review legal strategy and contract terms.',
-    },
-    {
-      id: 'faq-3',
-      question: 'Can I reschedule or request a refund for a consultation?',
-      answer:
-        'Consultation reschedules or refund requests can be submitted to LegalX support via email (support@legalx.in) or by submitting a ticket below.',
-    },
-  ];
+  const open = tickets?.find((t) => t.id === openId) ?? null;
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Support & Helpdesk" showBack onBackPress={goBack} />
+      <AppHeader title="Help & support" showBack onBackPress={goBack} showProfile={false} />
 
-      {toastNotice ? (
-        <View style={styles.toast}>
-          <Text style={styles.toastText}>{toastNotice}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.topTabBar}>
+      <View style={styles.tabs}>
+        <Chip label="Help" selected={tab === 'help'} onPress={() => go('help')} />
+        <Chip label="Write to us" selected={tab === 'new'} onPress={() => go('new')} />
         <Chip
-          label="FAQs"
-          selected={activeTab === 'faq'}
-          onPress={() => setActiveTab('faq')}
-        />
-        <Chip
-          label="Submit Ticket"
-          selected={activeTab === 'create'}
-          onPress={() => setActiveTab('create')}
-        />
-        <Chip
-          label={`My Tickets (${tickets.length})`}
-          selected={activeTab === 'my_tickets'}
-          onPress={() => setActiveTab('my_tickets')}
+          label={tickets?.length ? `My tickets (${tickets.length})` : 'My tickets'}
+          selected={tab === 'tickets'}
+          onPress={() => go('tickets')}
         />
       </View>
 
-      {activeTab === 'faq' && (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.contactBanner}>
-            <View style={styles.contactBox}>
-              <Icon name="mail" size={22} color={Colors.primary} />
-              <Text style={styles.contactTitle}>Email Support</Text>
-              <Text style={styles.contactVal}>support@legalx.in</Text>
-            </View>
+      {notice ? (
+        <Text style={styles.notice} accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
+      ) : null}
 
-            <View style={styles.contactBox}>
-              <Icon name="phone" size={22} color={Colors.primary} />
-              <Text style={styles.contactTitle}>Helpline</Text>
-              <Text style={styles.contactVal}>1800-123-LEGAL</Text>
-            </View>
-          </View>
-
-          <View style={styles.sectionBlock}>
-            <Text style={styles.sectionTitle}>Frequently Asked Questions</Text>
-            <FaqAccordion items={FAQ_ITEMS} />
-          </View>
-
-          <PrimaryButton
-            label="Need More Help? Submit Ticket"
-            onPress={() => setActiveTab('create')}
-            testID="open-create-ticket-tab"
-          />
+      {tab === 'help' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <ListGroup>
+            <ListRow
+              icon="chat"
+              tone="green"
+              title="WhatsApp us"
+              subtitle="Send a screenshot or voice note"
+              index={0}
+              total={2}
+              onPress={() => void contact(openWhatsApp(), `Email ${SUPPORT_EMAIL} instead.`)}
+            />
+            <ListRow
+              icon="mail"
+              title="Email"
+              subtitle={SUPPORT_EMAIL}
+              index={1}
+              total={2}
+              onPress={() => void contact(openEmail(), `Our address is ${SUPPORT_EMAIL}.`)}
+            />
+          </ListGroup>
+          <Text style={styles.section}>Common questions</Text>
+          <FaqAccordion items={FAQ_ITEMS} />
         </ScrollView>
-      )}
+      ) : null}
 
-      {activeTab === 'create' && (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.formCard}>
-            <Text style={styles.cardHeading}>Create Support Ticket</Text>
-            <Text style={styles.cardSub}>Select issue category and describe your inquiry.</Text>
+      {tab === 'new' ? (
+        <NewTicket
+          onSent={async () => {
+            await load();
+            setTab('tickets');
+            setNotice('Sent. We will reply here.');
+          }}
+        />
+      ) : null}
 
-            <Text style={styles.fieldLabel}>Issue Category</Text>
-            <View style={styles.chipGrid}>
-              {TICKET_CATEGORIES.map((cat) => (
-                <Chip
-                  key={cat}
-                  label={cat}
-                  selected={selectedCategory === cat}
-                  onPress={() => setSelectedCategory(cat)}
-                />
-              ))}
-            </View>
-
-            <AppTextInput
-              label="Subject / Topic"
-              value={subject}
-              onChangeText={setSubject}
-              testID="support-subject-input"
-            />
-
-            <AppTextInput
-              label="Description"
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={4}
-              testID="support-description-input"
-            />
-
-            <View style={styles.attachmentRow}>
-              <SecondaryButton
-                label={attachedFile ? `File: ${attachedFile}` : "Attach Screenshot / PDF (Optional)"}
-                onPress={handlePickAttachment}
-                style={styles.attachBtn}
-                testID="attach-file-button"
-              />
-            </View>
-
-            <PrimaryButton
-              label="Submit Ticket"
-              onPress={handleCreateTicket}
-              testID="support-submit-button"
-            />
-          </View>
-        </ScrollView>
-      )}
-
-      {activeTab === 'my_tickets' && (
-        <View style={styles.ticketsContainer}>
-          <View style={styles.filterBar}>
-            {(['All', 'Open', 'In Progress', 'Resolved', 'Closed'] as const).map((status) => (
-              <Chip
-                key={status}
-                label={status}
-                selected={ticketFilter === status}
-                onPress={() => setTicketFilter(status)}
-              />
-            ))}
-          </View>
-
+      {tab === 'tickets' ? (
+        tickets ? (
           <FlatList
-            data={filteredTickets}
-            renderItem={({ item }) => (
-              <View style={styles.ticketCard}>
-                <View style={styles.ticketHeader}>
-                  <View>
-                    <Text style={styles.ticketId}>{item.id}</Text>
-                    <Text style={styles.ticketSubject}>{item.subject}</Text>
-                  </View>
-                  <Badge label={item.status} variant={getStatusBadgeVariant(item.status)} />
-                </View>
-
-                <Text style={styles.ticketDesc} numberOfLines={2}>
-                  {item.description}
-                </Text>
-
-                <View style={styles.ticketFooter}>
-                  <Text style={styles.ticketDate}>
-                    Category: {item.category} • {item.date}
-                  </Text>
-                  <SecondaryButton
-                    label="View Conversation"
-                    onPress={() => setSelectedTicket(item)}
-                    style={styles.viewTicketBtn}
-                    testID={`view-ticket-${item.id}`}
-                  />
-                </View>
-              </View>
-            )}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            data={tickets}
+            keyExtractor={(t) => t.id}
+            contentContainerStyle={styles.content}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+            ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : null}
             ListEmptyComponent={
               <EmptyState
-                title="No Support Tickets"
-                description="You have no support tickets under this status filter."
-                actionLabel="Create Support Ticket"
-                onActionPress={() => setActiveTab('create')}
+                icon="chat"
+                title="No tickets yet"
+                description="Questions you send us, and our replies, stay here."
+                actionLabel="Write to us"
+                onActionPress={() => go('new')}
               />
             }
-            showsVerticalScrollIndicator={false}
-          />
-        </View>
-      )}
-
-      <Modal
-        visible={Boolean(selectedTicket)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSelectedTicket(null)}
-      >
-        {selectedTicket && (
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <View>
-                  <Text style={styles.modalTitle}>{selectedTicket.subject}</Text>
-                  <Text style={styles.modalSub}>
-                    {selectedTicket.id} • {selectedTicket.category}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => setOpenId(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.subject}, ${item.status}`}
+                style={({ pressed }) => [styles.ticket, pressed && styles.pressed]}
+              >
+                <View style={styles.ticketTop}>
+                  <Text style={styles.ticketTitle} numberOfLines={2}>
+                    {item.subject}
                   </Text>
+                  <Badge label={item.status} variant={TONE[item.status]} />
                 </View>
-                <Pressable onPress={() => setSelectedTicket(null)} style={styles.closeBtn}>
-                  <Icon name="close" size={24} color={Colors.textSecondary} />
-                </Pressable>
-              </View>
+                <Text style={styles.muted} numberOfLines={2}>
+                  {item.messages.at(-1)?.text ?? item.description}
+                </Text>
+                <Text style={styles.muted}>
+                  {item.category} · {day(item.date)}
+                </Text>
+              </Pressable>
+            )}
+          />
+        ) : error ? (
+          <ErrorState description={error} onRetry={() => void load()} />
+        ) : (
+          <LoadingIndicator />
+        )
+      ) : null}
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
-                <View style={styles.messagesBlock}>
-                  {selectedTicket.messages.map((msg, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.msgBubble,
-                        msg.sender === 'User' ? styles.msgUser : styles.msgSupport,
-                      ]}
-                    >
-                      <Text style={styles.msgSender}>{msg.sender === 'User' ? 'You' : 'LegalX Support'}</Text>
-                      <Text style={styles.msgText}>{msg.text}</Text>
-                      <Text style={styles.msgTime}>{msg.time}</Text>
-                    </View>
-                  ))}
-                </View>
-
-                {selectedTicket.status !== 'Closed' && (
-                  <View style={styles.replyBox}>
-                    <AppTextInput
-                      label="Reply to Support"
-                      value={replyText}
-                      onChangeText={setReplyText}
-                      multiline
-                    />
-                    <PrimaryButton
-                      label="Send Message"
-                      onPress={handleSendReply}
-                      testID="send-reply-button"
-                    />
-                  </View>
-                )}
-              </ScrollView>
-            </View>
-          </View>
-        )}
+      <Modal visible={open !== null} animationType="slide" onRequestClose={() => setOpenId(null)}>
+        {open ? <Conversation ticket={open} onClose={() => setOpenId(null)} onReplied={load} /> : null}
       </Modal>
     </SafeScreenWrapper>
   );
 }
 
+function NewTicket({ onSent }: { onSent: () => Promise<void> }) {
+  const [category, setCategory] = useState<TicketCategory>('Payments');
+  const [subject, setSubject] = useState('');
+  const [description, setDescription] = useState('');
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  // The server's own minimums.
+  const shortSubject = subject.trim().length < 3;
+  const shortText = description.trim().length < 10;
+
+  const send = async () => {
+    setTried(true);
+    if (shortSubject || shortText) return;
+    setSending(true);
+    setError('');
+    try {
+      await openTicket({ category, subject: subject.trim(), description: description.trim() });
+      await onSent();
+    } catch (e) {
+      setError((e as Error).message);
+      setSending(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <Text style={styles.section}>What is it about?</Text>
+      <View style={styles.chips}>
+        {TICKET_CATEGORIES.map((c) => (
+          <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+        ))}
+      </View>
+      <AppTextInput
+        label="Subject"
+        value={subject}
+        onChangeText={setSubject}
+        error={tried && shortSubject ? 'Add a short subject' : undefined}
+        maxLength={140}
+        testID="support-subject-input"
+      />
+      <AppTextInput
+        label="What happened?"
+        supporting="To send a screenshot, use WhatsApp from the Help tab."
+        value={description}
+        onChangeText={setDescription}
+        error={tried && shortText ? 'Tell us a little more' : undefined}
+        maxLength={4000}
+        multiline
+        testID="support-description-input"
+      />
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+      <PrimaryButton label="Send" onPress={() => void send()} loading={sending} testID="support-submit-button" />
+    </ScrollView>
+  );
+}
+
+function Conversation({
+  ticket,
+  onClose,
+  onReplied,
+}: {
+  ticket: SupportTicket;
+  onClose: () => void;
+  onReplied: () => Promise<void>;
+}) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  const send = async () => {
+    setSending(true);
+    setError('');
+    try {
+      await replyToTicket(ticket.id, reply.trim());
+      setReply('');
+      await onReplied();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSending(false);
+  };
+
+  return (
+    <View style={[styles.sheet, { paddingTop: insets.top, paddingBottom: keyboard || insets.bottom }]}>
+      <View style={styles.sheetHead}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+          <Icon name="close" size={24} color={LX.ink} />
+        </Pressable>
+        <Text style={styles.sheetTitle} numberOfLines={2}>
+          {ticket.subject}
+        </Text>
+        <Badge label={ticket.status} variant={TONE[ticket.status]} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content} style={styles.grow} keyboardShouldPersistTaps="handled">
+        {/* The first message is the ticket itself unless the server already lists it. */}
+        {ticket.messages.some((m) => m.text === ticket.description) ? null : (
+          <Bubble mine text={ticket.description} time={day(ticket.date)} />
+        )}
+        {ticket.messages.map((m, i) => (
+          <Bubble key={i} mine={m.sender === 'User'} text={m.text} time={day(m.time)} />
+        ))}
+      </ScrollView>
+      {ticket.status !== 'Closed' ? (
+        <View style={styles.reply}>
+          <AppTextInput label="Reply" value={reply} onChangeText={setReply} multiline error={error || undefined} />
+          <PrimaryButton
+            label="Send reply"
+            onPress={() => void send()}
+            loading={sending}
+            disabled={!reply.trim()}
+            testID="send-reply-button"
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Bubble({ mine, text, time }: { mine: boolean; text: string; time: string }) {
+  return (
+    <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+      <Text style={styles.who}>{mine ? 'You' : 'LegalX support'}</Text>
+      <Text style={styles.body}>{text}</Text>
+      <Text style={styles.muted}>{time}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: Spacing.xxl + 20,
-    gap: Spacing.xl,
-  },
-  toast: {
-    backgroundColor: Colors.ink,
-    marginHorizontal: Layout.screenPaddingHWide,
-    marginTop: Spacing.xs,
-    padding: Spacing.sm,
-    borderRadius: Radii.button,
-    alignItems: 'center',
-  },
-  toastText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.surfaceAlt,
-    fontWeight: FontWeight.medium,
-  },
-  topTabBar: {
-    flexDirection: 'row',
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  contactBanner: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  contactBox: {
-    flex: 1,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    alignItems: 'center',
-    gap: 4,
-    ...Shadows.card,
-  },
-  contactTitle: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  contactVal: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  sectionBlock: {
-    gap: Spacing.md,
-  },
-  sectionTitle: {
-    ...Typography.h2,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  formCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    ...Shadows.card,
-  },
-  cardHeading: {
-    ...Typography.h2,
-    fontSize: 20,
-    color: Colors.ink,
-  },
-  cardSub: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    marginTop: -Spacing.xs,
-  },
-  fieldLabel: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  chipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  attachmentRow: {
-    marginVertical: 2,
-  },
-  attachBtn: {
-    width: '100%',
-  },
-  ticketsContainer: {
-    flex: 1,
-  },
-  filterBar: {
-    flexDirection: 'row',
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.xs,
-    gap: Spacing.sm,
-    flexWrap: 'wrap',
-  },
-  listContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: Spacing.xxl + 20,
-  },
-  ticketCard: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    ...Shadows.card,
-  },
-  ticketHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  ticketId: {
-    fontSize: 11,
-    fontWeight: FontWeight.semibold,
-    color: Colors.primary,
-  },
-  ticketSubject: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  ticketDesc: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  ticketFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  ticketDate: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  viewTicketBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: Spacing.sm,
-  },
-  separator: {
-    height: Spacing.md,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: Colors.surfaceAlt,
-    borderTopLeftRadius: Radii.card,
-    borderTopRightRadius: Radii.card,
-    maxHeight: '80%',
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  modalTitle: {
-    ...Typography.h2,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  modalSub: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  modalScroll: {
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  messagesBlock: {
-    gap: Spacing.sm,
-  },
-  msgBubble: {
-    padding: Spacing.md,
-    borderRadius: Radii.card,
-    gap: 4,
-    maxWidth: '85%',
-  },
-  msgUser: {
-    backgroundColor: LX.surfaceSunken,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    alignSelf: 'flex-end',
-  },
-  msgSupport: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignSelf: 'flex-start',
-  },
-  msgSender: {
-    fontSize: 11,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  msgText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.ink,
-    lineHeight: 20,
-  },
-  msgTime: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-    alignSelf: 'flex-end',
-  },
-  replyBox: {
-    backgroundColor: Colors.surface,
-    padding: Spacing.md,
-    borderRadius: Radii.card,
-    gap: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 },
+  section: { ...LXType.sectionTitle, color: LX.ink },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  notice: { ...LXType.bodyMedium, color: LX.ink, paddingHorizontal: 20, paddingVertical: 8 },
+  error: { ...LXType.bodyMedium, color: LX.danger },
+  body: { ...LXType.bodyMedium, color: LX.ink },
+  muted: { ...LXType.bodySmall, color: LX.inkMuted },
+  pressed: { opacity: 0.7 },
+  grow: { flex: 1 },
+
+  ticket: { backgroundColor: LX.surface, borderRadius: LXShape.md, padding: 16, gap: 8 },
+  ticketTop: { flexDirection: 'row', gap: 12 },
+  ticketTitle: { ...LXType.titleSmall, color: LX.ink, flex: 1 },
+
+  sheet: { flex: 1, backgroundColor: LX.bg },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingLeft: 8, paddingRight: 20 },
+  sheetTitle: { ...LXType.titleSmall, color: LX.ink, flex: 1 },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '86%', borderRadius: LXShape.md, padding: 14, gap: 4 },
+  mine: { alignSelf: 'flex-end', backgroundColor: LX.goldSoft },
+  theirs: { alignSelf: 'flex-start', backgroundColor: LX.surface, borderWidth: 1, borderColor: LX.border },
+  who: { ...LXType.labelSmall, color: LX.inkMuted },
+  reply: { gap: 10, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: LX.border },
 });

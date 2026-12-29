@@ -24,7 +24,7 @@ import {
   type TonalTone,
 } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
-import { entering, reorder } from '@/theme/motion';
+import { entering } from '@/theme/motion';
 
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 import { getSavedLawyers, saveLawyer, unsaveLawyer } from '@services/account.service';
@@ -302,7 +302,6 @@ export function LawyerListingScreen({ topic }: { topic?: string } = {}) {
         <Animated.FlatList
           data={filteredLawyers}
           renderItem={renderItem}
-          itemLayoutAnimation={reorder}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
           contentContainerStyle={styles.listContent}

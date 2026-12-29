@@ -69,19 +69,21 @@ export interface IconProps {
   size?: number;
   color: string;
   strokeWidth?: number;
+  /** Solid, for a saved heart: on and off must differ by more than colour. */
+  filled?: boolean;
 }
 
-export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
+export function Icon({ name, size = 24, color, strokeWidth = 2, filled = false }: IconProps) {
   const stroke = {
     stroke: color,
     strokeWidth,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
-    fill: 'none',
+    fill: filled ? color : 'none',
   };
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
       {name === 'home' && (
         <>
           <Path d="M3 11l9-8 9 8" {...stroke} />

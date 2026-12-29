@@ -97,8 +97,11 @@ export const LawyerCard = memo(function LawyerCard({
           <Text style={styles.name} numberOfLines={1}>
             {lawyer.name}
           </Text>
+          {/* An empty line where there is nothing to say makes the card look broken. */}
           <Text style={styles.areas} numberOfLines={1}>
-            {lawyer.practice_areas.slice(0, 2).join(' · ')}
+            {[lawyer.practice_areas.slice(0, 2).join(' · '), lawyer.experience_years > 0 && `${lawyer.experience_years} yrs`]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
 
           <View style={styles.badges}>
@@ -117,7 +120,7 @@ export const LawyerCard = memo(function LawyerCard({
         hitSlop={6}
         style={styles.save}
       >
-        <Icon name="heart" size={24} color={isFavourited ? LX.danger : LX.inkMuted} />
+        <Icon name="heart" size={24} color={isFavourited ? LX.danger : LX.inkMuted} filled={isFavourited} />
       </Pressable>
 
       <View style={styles.foot}>

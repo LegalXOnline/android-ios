@@ -115,7 +115,7 @@ export function EditProfileScreen() {
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Edit Profile" showBack onBackPress={goBack} />
+      <AppHeader title="Edit Profile" showBack onBackPress={goBack} showProfile={false} />
 
       {loading ? (
         <LoadingIndicator />

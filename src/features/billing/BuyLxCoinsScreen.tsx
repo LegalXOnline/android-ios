@@ -142,7 +142,7 @@ export function BuyLxCoinsScreen({
             <TonalIcon icon="wallet" size={64} tone="white" iconSize={30} />
             <Text style={styles.balanceLabel}>Your balance</Text>
             <Text style={styles.balanceCoins}>{coins ?? 0} LX coins</Text>
-            <Text style={styles.balanceNote}>One coin is ₹1, charged by the minute.</Text>
+            <Text style={styles.balanceNote}>1 coin = ₹1, for consultations and documents.</Text>
           </Animated.View>
 
           {extendConsultationId && (
@@ -201,8 +201,8 @@ export function BuyLxCoinsScreen({
           </Animated.View>
 
           <Text style={styles.fine}>
-            Coins never expire and are spent on consultations only. The ₹100 welcome credit is
-            separate and is not refundable.
+            Coins never expire. The ₹100 welcome credit is separate, works on consultations only and
+            is not refundable.
           </Text>
         </ScrollView>
 

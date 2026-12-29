@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -6,10 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useIdentity } from '@providers/ProfileProvider';
 import {
+  Avatar,
+  Badge,
   CookieShape,
   Icon,
   ListGroup,
   ListRow,
+  SkeletonBox,
+  SpringPressable,
   TonalIcon,
   tonalColors,
   type IconName,
@@ -18,6 +22,9 @@ import {
 import { LX, LXShape, LXType } from '@theme';
 import { entering } from '@/theme/motion';
 
+import { OrderProgress } from '@features/orders/OrderProgress';
+import { orderStep, statusText, tagText, titleFromSlug } from '@features/orders/orderText';
+import { getDocumentOrders, type DocumentOrder } from '@services/documentOrders.service';
 import { getServices, type ServiceCard as ServiceCardData } from '@services/services.service';
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 
@@ -53,12 +60,14 @@ export function HomeScreen() {
   const identity = useIdentity();
 
   const [refreshing, setRefreshing] = useState(false);
-  const [services, setServices] = useState<ServiceCardData[]>([]);
-  const [lawyers, setLawyers] = useState<LawyerListRow[]>([]);
+  const [services, setServices] = useState<ServiceCardData[] | null>(null);
+  const [lawyers, setLawyers] = useState<LawyerListRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [openOrder, setOpenOrder] = useState<DocumentOrder | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   // Both rails are read from the same endpoints the rest of the app uses. A
-  // failure leaves the rail empty rather than showing invented advocates.
+  // failure says so, and keeps whatever was already on screen.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -66,12 +75,30 @@ export function HomeScreen() {
       if (cancelled) return;
       if (svc.status === 'fulfilled') setServices(svc.value.slice(0, 4));
       if (law.status === 'fulfilled') setLawyers(law.value.map(toListRow));
+      setFailed(svc.status === 'rejected' && law.status === 'rejected');
       setRefreshing(false);
     })();
     return () => {
       cancelled = true;
     };
   }, [attempt]);
+
+  // On focus, not once: an order moves on while they are inside it.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getDocumentOrders()
+        .then((orders) => {
+          const active = orders.find((o) => orderStep(o.status) !== null && o.status !== 'completed');
+          if (!cancelled) setOpenOrder(active ?? null);
+        })
+        // My Orders shows the error; here the card is an extra.
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -80,9 +107,10 @@ export function HomeScreen() {
 
   // Online advocates lead the rail; nobody online is a real state, not an
   // empty one, so the whole directory still shows.
-  const rail = [...lawyers].sort(
-    (a, b) => Number(b.is_available_now) - Number(a.is_available_now),
-  );
+  const rail =
+    lawyers &&
+    [...lawyers].sort((a, b) => Number(b.is_available_now) - Number(a.is_available_now)).slice(0, 10);
+  const orderState = openOrder && statusText(openOrder.status, openOrder.openOffer != null);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -101,14 +129,24 @@ export function HomeScreen() {
             <Text style={styles.brandName}>LegalX</Text>
           </View>
 
-          <Pressable
-            onPress={() => router.push('/profile/notifications' as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
-          >
-            <Icon name="bell" size={24} color={LX.inkMuted} />
-          </Pressable>
+          <View style={styles.topActions}>
+            <Pressable
+              onPress={() => router.push('/profile/notifications' as Href)}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
+            >
+              <Icon name="bell" size={24} color={LX.inkMuted} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/profile' as Href)}
+              accessibilityRole="button"
+              accessibilityLabel="Account and profile"
+              style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
+            >
+              <Avatar uri={identity.avatarUrl} initials={identity.initials} size="md" />
+            </Pressable>
+          </View>
         </View>
 
         <Animated.View entering={entering(0)} style={styles.intro}>
@@ -123,17 +161,40 @@ export function HomeScreen() {
         <Pressable
           onPress={() => router.push('/(tabs)/talk-to-lawyer')}
           accessibilityRole="search"
-          accessibilityLabel="Search advocates, documents and guides"
+          accessibilityLabel="Search advocates"
           style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}
         >
           <Icon name="search" size={24} color={LX.inkMuted} />
-          <Text style={styles.searchText}>Search advocates, documents, guides</Text>
+          <Text style={styles.searchText} numberOfLines={1}>
+            Search by name or legal issue
+          </Text>
         </Pressable>
+
+        {openOrder && orderState ? (
+          <SpringPressable
+            onPress={() =>
+              router.push({ pathname: '/orders/[id]', params: { id: openOrder.id } } as unknown as Href)
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Your order, ${titleFromSlug(openOrder.serviceSlug)}, ${orderState.label}`}
+            scaleTo={0.99}
+            style={styles.order}
+          >
+            <View style={styles.orderHead}>
+              <Text style={styles.orderTitle} numberOfLines={1}>
+                {titleFromSlug(openOrder.serviceSlug)}
+              </Text>
+              <Badge label={orderState.label} variant={orderState.tone} />
+            </View>
+            <OrderProgress status={openOrder.status} />
+            <Text style={styles.orderHint}>{orderState.hint}</Text>
+          </SpringPressable>
+        ) : null}
 
         <Animated.View entering={entering(1)} style={styles.hero}>
           <View style={styles.heroBody}>
-            <Text style={styles.heroEyebrow}>CHAT · VOICE · VIDEO</Text>
             <Text style={styles.heroTitle}>Talk to a verified advocate</Text>
+            <Text style={styles.heroNote}>Chat, voice or video. Pay only for the minutes you use.</Text>
             <Pressable
               onPress={() => router.push('/(tabs)/talk-to-lawyer')}
               accessibilityRole="button"
@@ -164,7 +225,7 @@ export function HomeScreen() {
         </Animated.View>
 
         <Section
-          title="Online advocates"
+          title="Advocates"
           onSeeAll={() => router.push('/(tabs)/talk-to-lawyer')}
         >
           <ScrollView
@@ -172,12 +233,15 @@ export function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.rail}
           >
-            {rail.map((lawyer, i) => (
+            {rail === null && !failed
+              ? [0, 1, 2, 3].map((n) => <SkeletonBox key={n} width={64} height={64} borderRadius={32} />)
+              : null}
+            {rail?.map((lawyer, i) => (
               <Pressable
                 key={lawyer.id}
                 onPress={() => router.push(`/lawyer/${lawyer.id}` as Href)}
                 accessibilityRole="button"
-                accessibilityLabel={lawyer.name}
+                accessibilityLabel={`${lawyer.name}, ${lawyer.is_available_now ? 'online' : 'offline'}`}
                 style={styles.railItem}
               >
                 <View>
@@ -205,8 +269,12 @@ export function HomeScreen() {
           title="Popular documents"
           onSeeAll={() => router.push('/(tabs)/documentation')}
         >
+          {services === null && !failed ? <SkeletonBox height={200} borderRadius={LXShape.md} /> : null}
+          {failed ? (
+            <Text style={styles.subhead}>Could not load this right now. Pull down to try again.</Text>
+          ) : null}
           <ListGroup>
-            {services.map((service, i) => (
+            {services?.map((service, i) => (
               <ListRow
                 key={service.id}
                 index={i}
@@ -214,7 +282,7 @@ export function HomeScreen() {
                 icon="document"
                 tone={DOC_TONES[i % DOC_TONES.length]}
                 title={service.title}
-                subtitle={service.tag}
+                subtitle={service.priceLine.includes('₹') ? service.priceLine : tagText(service.tag)}
                 onPress={() => router.push(`/(tabs)/documentation/${service.slug}` as Href)}
               />
             ))}
@@ -278,6 +346,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.7 },
   iconButtonPressed: { backgroundColor: LX.surfaceRaised },
 
   intro: { gap: 4 },
@@ -294,7 +365,19 @@ const styles = StyleSheet.create({
     backgroundColor: LX.surfaceRaised,
   },
   searchPressed: { backgroundColor: LX.border },
-  searchText: { ...LXType.body, color: LX.inkMuted },
+  searchText: { ...LXType.body, color: LX.inkMuted, flex: 1 },
+
+  order: {
+    gap: 12,
+    padding: 16,
+    borderRadius: LXShape.md,
+    borderWidth: 1,
+    borderColor: LX.gold,
+    backgroundColor: LX.surface,
+  },
+  orderHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  orderTitle: { ...LXType.sectionTitle, color: LX.ink, flex: 1 },
+  orderHint: { ...LXType.bodyMedium, color: LX.ink },
 
   hero: {
     flexDirection: 'row',
@@ -306,8 +389,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroBody: { flex: 1, gap: 12, alignItems: 'flex-start' },
-  heroEyebrow: { ...LXType.labelSmall, color: LX.onGoldSofter },
   heroTitle: { ...LXType.title, color: LX.onGoldSofter },
+  heroNote: { ...LXType.bodyMedium, color: LX.onGoldSofter, marginTop: -6 },
   heroCta: {
     height: 48,
     paddingHorizontal: 20,

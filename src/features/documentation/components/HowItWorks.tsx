@@ -1,19 +1,19 @@
 /**
  * The three steps an application actually takes.
  *
- * Replaces the video and verification cards that promised features the
- * backend does not have. Shown on the catalogue and again on a service page,
- * so it lives here rather than being written twice.
+ * Shown on the catalogue only: a service page has the server's own, longer
+ * steps, and two versions of the same list disagree sooner or later.
  */
 import { StyleSheet, Text, View } from 'react-native';
 
 import { LX, LXShape, LXType } from '@theme';
 
-const STEPS = ['Fill the form', 'Upload documents', 'We take over'];
+const STEPS = ['Choose a lawyer', 'Share details in chat', 'Get your document'];
 
 export function HowItWorks() {
   return (
-    <View style={styles.row} accessibilityLabel="How it works: fill the form, upload documents, we take over">
+    <View style={styles.row} accessible
+      accessibilityLabel={`How it works: ${STEPS.join(', ')}`}>
       {STEPS.map((label, i) => (
         <View key={label} style={styles.step}>
           <View style={styles.number}>

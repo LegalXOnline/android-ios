@@ -22,7 +22,8 @@ import {
   type TonalTone,
 } from '@shared/components';
 import { LX, LXShape, LXType } from '@theme';
-import { entering, reorder } from '@/theme/motion';
+import { entering } from '@/theme/motion';
+import { tagText } from '@features/orders/orderText';
 
 import { getServices, type ServiceCard as ServiceCardData } from '@services/services.service';
 
@@ -157,11 +158,11 @@ export function DocumentationListScreen() {
                 onPress={() => setSelectedCategory(selected ? 'All' : category)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                accessibilityLabel={category}
+                accessibilityLabel={tagText(category)}
                 style={[styles.chip, selected ? styles.chipOn : styles.chipOff]}
               >
                 <Text style={[styles.chipText, selected && styles.chipTextOn]} numberOfLines={1}>
-                  {category}
+                  {tagText(category)}
                 </Text>
               </Pressable>
             );
@@ -194,7 +195,7 @@ export function DocumentationListScreen() {
         title={item.title}
         description={item.description}
         priceLine={item.priceLine}
-        tag={item.tag}
+        tag={tagText(item.tag)}
         tone={CARD_TONES[index % CARD_TONES.length]}
         onPress={() => router.push(`/(tabs)/documentation/${item.slug}` as Href)}
         testID={`service-card-${item.slug}`}
@@ -216,7 +217,6 @@ export function DocumentationListScreen() {
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader}
-          itemLayoutAnimation={reorder}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           refreshControl={

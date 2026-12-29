@@ -42,7 +42,8 @@ export function RateLawyerCard({ lawyerId, lawyerName }: { lawyerId: string; law
       {rating > 0 ? (
         <>
           <AppTextInput
-            label="A few words (optional)"
+            label="A few words"
+            optional
             supporting="Shown on the advocate's profile. Leave out private details of your case."
             value={comment}
             onChangeText={setComment}

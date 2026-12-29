@@ -49,9 +49,28 @@ export function shortDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-/** "rent-agreement" -> "Rent Agreement", for when the catalogue has not loaded. */
+const ACRONYMS = new Set(['gst', 'msme', 'dpiit', 'pan', 'fir', 'nda', 'poa', 'llp', 'itr', 'rti']);
+
+/** "gst-registration" -> "GST Registration", for when the catalogue has not loaded. */
 export function titleFromSlug(slug: string): string {
-  return slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  return slug
+    .split('-')
+    .map((w) => (ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+/** The catalogue sends "LEGAL SERVICE"; capitals are slower to read and shout from every card. */
+export function tagText(tag: string): string {
+  return tag.charAt(0).toUpperCase() + tag.slice(1).toLowerCase();
+}
+
+/** The path every order takes. Cancelled and refunded orders have left it. */
+export const ORDER_STEPS = ['Placed', 'Accepted', 'In progress', 'Delivered', 'Complete'] as const;
+
+/** Index of the step an order is on, or null when it is off the path. */
+export function orderStep(status: string): number | null {
+  const at = { new: 0, accepted: 1, in_progress: 2, awaiting_client: 2, delivered: 3, completed: 4 };
+  return at[status as keyof typeof at] ?? null;
 }
 
 /** An idempotency key in uuid v4 shape. Uniqueness is what matters, not secrecy. */

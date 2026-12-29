@@ -10,7 +10,6 @@ import {
   Auth,
   AuthButton,
   AuthField,
-  AuthFont,
   AuthFooter,
   AuthShell,
   ErrorBanner,
@@ -190,7 +189,6 @@ export function SignupScreen() {
 const styles = StyleSheet.create({
   roles: { gap: 9 },
   label: {
-    fontFamily: AuthFont.mono,
     fontSize: 13,
     fontWeight: '700',
     color: Auth.ink,

@@ -3,15 +3,15 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Auth, AuthButton, AuthFont } from './components';
+import { Auth, AuthButton, LegalNote } from './components';
 import { Icon } from '@shared/components';
 
 const LOGO = require('../../../assets/images/legalx-logo.png');
 
 const POINTS = [
   { icon: 'shieldCheck' as const, text: 'Advocates verified against Bar Council enrolment' },
-  { icon: 'chat' as const, text: 'Chat, voice or video — whichever suits the matter' },
-  { icon: 'clock' as const, text: 'Charged by the minute, only for the time you use' },
+  { icon: 'chat' as const, text: 'Chat, voice or video, whichever suits the matter' },
+  { icon: 'document' as const, text: 'Legal documents drafted by an advocate you choose' },
 ] as const;
 
 export function OnboardingScreen() {
@@ -47,9 +47,7 @@ export function OnboardingScreen() {
           <Text style={styles.secondaryLabel}>I already have an account</Text>
         </Pressable>
 
-        <Text style={styles.legal}>
-          By continuing you agree to the LegalX Terms of Service and Privacy Policy.
-        </Text>
+        <LegalNote />
       </View>
     </View>
   );
@@ -65,7 +63,6 @@ const styles = StyleSheet.create({
   top: { gap: 14 },
   logo: { width: 66, height: 66, borderRadius: 16, marginBottom: 10 },
   wordmark: {
-    fontFamily: AuthFont.serif,
     fontSize: 44,
     lineHeight: 50,
     fontWeight: '700',
@@ -86,12 +83,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryLabel: { fontSize: 16, fontWeight: '600', color: Auth.ink },
-  legal: {
-    fontFamily: AuthFont.mono,
-    fontSize: 11,
-    lineHeight: 17,
-    color: Auth.hint,
-    textAlign: 'center',
-    marginTop: 6,
-  },
 });

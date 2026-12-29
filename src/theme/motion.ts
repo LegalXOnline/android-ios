@@ -10,11 +10,7 @@
  * entering props below already give that, so the app stays on the Reanimated
  * it already ships rather than adding a layer for the sugar.
  */
-import {
-  FadeInDown,
-  LinearTransition,
-  type WithSpringConfig,
-} from 'react-native-reanimated';
+import { FadeIn, type WithSpringConfig } from 'react-native-reanimated';
 
 import { Motion } from './md3';
 
@@ -47,33 +43,15 @@ export const Spring = {
   effectFast: spring(Motion.effectsFast),
 } as const;
 
-/** How far a card travels as it arrives. Enough to read as motion, not a jump. */
-const RISE = 12;
-
 /**
- * A list or section arriving.
- *
- * `index` staggers the rows so a screen resolves top to bottom instead of
- * everything appearing at once. Capped, because past about eight rows the
- * stagger stops reading as sequence and starts reading as lag.
+ * A list or section arriving: a short fade, staggered so a screen resolves top
+ * to bottom. It does not move, because content that shifts while it is loading
+ * is what gets mis-tapped. Capped, because past a few rows a stagger reads as
+ * lag. Follows the phone's reduced-motion setting, Reanimated's default.
  */
 export function entering(index = 0) {
-  return FadeInDown.springify()
-    .damping(18)
-    .stiffness(160)
-    .delay(Math.min(index, 7) * 45)
-    .withInitialValues({ transform: [{ translateY: RISE }] });
+  return FadeIn.duration(220).delay(Math.min(index, 5) * 35);
 }
-
-
-/**
- * Rows re-ordering under a filter.
- *
- * Without this a filter change teleports every surviving row to its new
- * position; with it they slide, which is what tells you the list was sorted
- * rather than replaced.
- */
-export const reorder = LinearTransition.springify().damping(20).stiffness(180);
 
 /** How far a pressable sinks under a thumb. */
 export const PRESS_SCALE = 0.97;

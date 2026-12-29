@@ -8,7 +8,6 @@ import { otpError, requestSignupOtp, type Role, type SignupDraft } from '@servic
 import {
   Auth,
   AuthButton,
-  AuthFont,
   AuthShell,
   ErrorBanner,
   TextLink,
@@ -170,7 +169,6 @@ export function OtpVerificationScreen() {
 
 const styles = StyleSheet.create({
   label: {
-    fontFamily: AuthFont.mono,
     fontSize: 13,
     fontWeight: '700',
     color: Auth.ink,

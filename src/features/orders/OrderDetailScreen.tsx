@@ -26,16 +26,20 @@ import {
   Badge,
   ErrorState,
   Icon,
+  ListGroup,
+  ListRow,
   LoadingIndicator,
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
   StarRating,
+  type ListRowProps,
 } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
 import { IncomingCallBanner } from './IncomingCallBanner';
+import { OrderProgress } from './OrderProgress';
 import { canCancel, canDownload, rupees, shortDateTime, statusText, titleFromSlug } from './orderText';
 import { revisionOutcomeText, revisionStatusText } from './roomText';
 
@@ -178,6 +182,35 @@ export function OrderDetailScreen() {
   const go = (pathname: string, params: Record<string, string>) =>
     router.push({ pathname, params } as unknown as Href);
 
+  const at = { id, ...(name ? { name } : {}) };
+  const freeMinutes = Math.floor((room?.call.remainingSeconds ?? 0) / 60);
+  const rooms: ListRowProps[] = [
+    {
+      icon: 'chat',
+      title: 'Chat and documents',
+      subtitle: room?.chat.unread ? `${room.chat.unread} new` : 'Messages and files with your lawyer',
+      onPress: () => go('/orders/[id]/chat', at),
+    },
+    ...(room?.call.available
+      ? [
+          {
+            icon: 'phone' as const,
+            tone: 'green' as const,
+            title: 'Voice call',
+            subtitle: freeMinutes > 0 ? `${freeMinutes} free min left` : 'Less than a minute left',
+            onPress: () => go('/orders/[id]/call', { ...at, start: '1' }),
+          },
+        ]
+      : []),
+    {
+      icon: 'wallet',
+      tone: 'amber',
+      title: 'Extra work',
+      subtitle: room?.openAddons ? `${room.openAddons} waiting for your answer` : 'Quotes and payments beyond the order',
+      onPress: () => go('/orders/[id]/addons', { id, title }),
+    },
+  ];
+
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right', 'bottom']}>
       {header}
@@ -198,6 +231,7 @@ export function OrderDetailScreen() {
           <Badge label={state.label} variant={state.tone} />
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.muted}>{order.orderNumber}</Text>
+          <OrderProgress status={order.status} />
           <Text style={styles.body}>{order.underReview ? 'An admin is reviewing this order.' : state.hint}</Text>
           {order.status === 'new' && !order.openOffer && order.acceptDeadline ? (
             <Text style={styles.muted}>Lawyer has until {shortDateTime(order.acceptDeadline)} to accept.</Text>
@@ -211,36 +245,17 @@ export function OrderDetailScreen() {
           <View style={styles.card}>
             <Text style={styles.section}>Your document</Text>
             {files.map((f) => (
-              <PrimaryButton key={f.id} label={`Download ${f.fileName}`} onPress={() => void download(f.id)} />
+              <PrimaryButton key={f.id} variant={room?.actions.approve ? 'tonal' : 'filled'} label={`Download ${f.fileName}`} onPress={() => void download(f.id)} />
             ))}
           </View>
         ) : null}
 
-        {/* Talk to the lawyer, call, and pay add-ons — only once there is a lawyer. */}
-        {lawyerThere ? (
-          <View style={styles.card}>
-            <Text style={styles.section}>Order room</Text>
-            <View style={styles.actions}>
-              <PrimaryButton
-                label="Open chat"
-                variant="tonal"
-                onPress={() => go('/orders/[id]/chat', { id, ...(name ? { name } : {}) })}
-                style={styles.grow}
-              />
-              {room?.call.available ? (
-                <PrimaryButton
-                  label="Voice call"
-                  variant="tonal"
-                  onPress={() => go('/orders/[id]/call', { id, start: '1', ...(name ? { name } : {}) })}
-                  style={styles.grow}
-                />
-              ) : null}
-            </View>
-            <SecondaryButton
-              label={room?.openAddons ? `Extra work to approve (${room.openAddons})` : 'Extra work and payments'}
-              onPress={() => go('/orders/[id]/addons', { id, title })}
-            />
-          </View>
+        {lawyerThere && room ? (
+          <ListGroup>
+            {rooms.map((r, i) => (
+              <ListRow key={r.title} {...r} index={i} total={rooms.length} />
+            ))}
+          </ListGroup>
         ) : null}
 
         {/* The client's decisions on a delivered document. */}
@@ -272,7 +287,8 @@ export function OrderDetailScreen() {
 
             {panel === 'revision' ? (
               <NotePanel
-                label="What should be corrected? (optional)"
+                label="What should be corrected?"
+                optional
                 value={noteText}
                 onChange={setNoteText}
                 submitLabel="Send revision request"
@@ -284,7 +300,8 @@ export function OrderDetailScreen() {
             ) : null}
             {panel === 'review' ? (
               <NotePanel
-                label="Anything the admin should know? (optional)"
+                label="Anything the admin should know?"
+                optional
                 value={noteText}
                 onChange={setNoteText}
                 submitLabel="Send to admin"
@@ -343,7 +360,7 @@ export function OrderDetailScreen() {
             <Text style={styles.section}>Rate your lawyer</Text>
             <StarRating value={ratingValue} onChange={setRatingValue} />
             <AppTextInput
-              label="A few words (optional)"
+              label="A few words"
               optional
               value={ratingComment}
               onChangeText={setRatingComment}
@@ -410,6 +427,7 @@ export function OrderDetailScreen() {
 
 function NotePanel({
   label,
+  optional,
   value,
   onChange,
   submitLabel,
@@ -418,6 +436,7 @@ function NotePanel({
   disabled,
 }: {
   label: string;
+  optional?: boolean;
   value: string;
   onChange: (v: string) => void;
   submitLabel: string;
@@ -427,7 +446,7 @@ function NotePanel({
 }) {
   return (
     <View style={styles.panel}>
-      <AppTextInput label={label} value={value} onChangeText={onChange} multiline />
+      <AppTextInput label={label} optional={optional} value={value} onChangeText={onChange} multiline />
       <PrimaryButton label={submitLabel} onPress={onSubmit} loading={working} disabled={working || disabled} />
     </View>
   );
@@ -451,8 +470,6 @@ const styles = StyleSheet.create({
   muted: { ...LXType.bodySmall, color: LX.inkMuted },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   value: { flex: 1, textAlign: 'right' },
-  actions: { flexDirection: 'row', gap: 10 },
-  grow: { flex: 1 },
   revision: { gap: 6, borderTopWidth: 1, borderTopColor: LX.border, paddingTop: 10 },
   panel: { gap: 10, marginTop: 4 },
   reportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },

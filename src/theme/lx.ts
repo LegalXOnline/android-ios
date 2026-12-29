@@ -23,7 +23,9 @@ export const LX = {
   // Text
   ink: M3.onSurface,
   inkMuted: M3.onSurfaceVariant,
-  inkFaint: M3.outline,
+  // Darker than M3.outline, which is 4.3:1 on the page: enough for a border,
+  // not for the small text this is used on.
+  inkFaint: '#66635C',
   onDark: M3.inverseOnSurface,
 
   // Brand gold. Dark ink on the fill reads at 7.8:1; goldText is the version

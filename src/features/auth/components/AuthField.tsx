@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } fro
 
 import { Icon, type IconName } from '@shared/components';
 import { LXShape } from '@theme';
-import { Auth, AuthFont } from './tokens';
+import { Auth } from './tokens';
 
 interface AuthFieldProps extends Omit<TextInputProps, 'style' | 'placeholder'> {
   label: string;
@@ -52,7 +52,7 @@ export function AuthField({ label, icon, error, hint, secure = false, ...input }
         {secure && (
           <Pressable
             onPress={() => setRevealed((v) => !v)}
-            hitSlop={10}
+            hitSlop={14}
             accessibilityRole="button"
             accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
           >
@@ -76,15 +76,14 @@ export function AuthField({ label, icon, error, hint, secure = false, ...input }
 const styles = StyleSheet.create({
   container: { gap: 8 },
   label: {
-    fontFamily: AuthFont.mono,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: Auth.ink,
     letterSpacing: 0.2,
   },
   field: {
     minHeight: 56,
-    borderRadius: LXShape.full,
+    borderRadius: LXShape.sm,
     borderWidth: 1,
     paddingHorizontal: 16,
     flexDirection: 'row',
@@ -93,6 +92,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 16,
     color: Auth.ink,
     paddingVertical: 16,

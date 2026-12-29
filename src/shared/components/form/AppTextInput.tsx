@@ -44,9 +44,10 @@ export function AppTextInput({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <Text style={[TypeScale.labelLarge, { color: accent }]}>
+      {/* The outline's grey is too light for text. */}
+      <Text style={[TypeScale.labelLarge, { color: hasError || focused ? accent : M3.onSurfaceVariant }]}>
         {label}
-        {optional && <Text style={{ color: M3.onSurfaceVariant }}> (optional)</Text>}
+        {optional && ' (optional)'}
       </Text>
 
       <TextInput

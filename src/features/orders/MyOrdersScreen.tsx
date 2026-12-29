@@ -17,6 +17,7 @@ import {
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
+import { OrderProgress } from './OrderProgress';
 import { rupees, shortDate, statusText, titleFromSlug } from './orderText';
 
 type Tab = 'documents' | 'other';
@@ -82,6 +83,7 @@ export function MyOrdersScreen() {
         onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id } } as unknown as Href)}
         accessibilityRole="button"
         accessibilityLabel={`${titleFromSlug(o.serviceSlug)}, ${state.label}`}
+        scaleTo={0.99}
         style={styles.card}
       >
         <Badge label={state.label} variant={state.tone} />
@@ -89,6 +91,7 @@ export function MyOrdersScreen() {
         <Text style={styles.muted}>
           {o.orderNumber} · {shortDate(o.createdAt)}
         </Text>
+        <OrderProgress status={o.status} />
         <Text style={styles.price}>{rupees(o.pricePaise)}</Text>
       </SpringPressable>
     );

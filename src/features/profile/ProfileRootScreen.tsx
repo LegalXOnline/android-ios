@@ -64,7 +64,7 @@ const ACCOUNT: MenuItem[] = [
     tone: 'gold',
     route: '/profile/notifications',
   },
-  { id: 'support', title: 'Support & Helpdesk', icon: 'help', tone: 'gold', route: '/profile/support' },
+  { id: 'support', title: 'Help & support', icon: 'help', tone: 'gold', route: '/profile/support' },
   { id: 'settings', title: 'Settings', icon: 'settings', tone: 'neutral', route: '/profile/settings' },
 ];
 
@@ -157,7 +157,7 @@ export function ProfileRootScreen() {
           <TonalIcon icon="plusCircle" size={56} tone="white" iconSize={26} />
           <View style={styles.balanceText}>
             <Text style={styles.balanceTitle}>LX Coins balance</Text>
-            <Text style={styles.balanceSub}>View held &amp; available credits</Text>
+            <Text style={styles.balanceSub}>Add coins or see activity</Text>
           </View>
           <Text style={styles.balanceValue}>{coinLabel}</Text>
         </Pressable>

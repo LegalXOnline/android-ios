@@ -111,7 +111,7 @@ export function SavedArticlesScreen() {
   if (loading) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Saved Articles" showBack onBackPress={goBack} />
+        <AppHeader title="Saved Articles" showBack onBackPress={goBack} showProfile={false} />
         <LoadingIndicator />
       </SafeScreenWrapper>
     );
@@ -120,7 +120,7 @@ export function SavedArticlesScreen() {
   if (error) {
     return (
       <SafeScreenWrapper edges={['top', 'left', 'right']}>
-        <AppHeader title="Saved Articles" showBack onBackPress={goBack} />
+        <AppHeader title="Saved Articles" showBack onBackPress={goBack} showProfile={false} />
         <ErrorState description={error} onRetry={() => { setLoading(true); reload(); }} />
       </SafeScreenWrapper>
     );
@@ -128,7 +128,7 @@ export function SavedArticlesScreen() {
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Saved Articles" showBack onBackPress={goBack} />
+      <AppHeader title="Saved Articles" showBack onBackPress={goBack} showProfile={false} />
 
       <FlatList
         data={articles}

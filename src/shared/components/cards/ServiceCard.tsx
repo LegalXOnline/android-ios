@@ -61,7 +61,8 @@ export const ServiceCard = memo(function ServiceCard({
       </View>
 
       <View style={styles.foot}>
-        <Text style={styles.price}>{priceLine}</Text>
+        {/* Only a real price gets the price's weight. */}
+        <Text style={priceLine.includes('₹') ? styles.price : styles.noPrice}>{priceLine}</Text>
         {tag ? <Badge label={tag} variant="tonal" /> : null}
       </View>
     </SpringPressable>
@@ -81,6 +82,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2, minWidth: 0 },
   title: { ...LXType.sectionTitle, color: LX.ink },
   description: { ...LXType.bodySmall, color: LX.inkMuted },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   price: { ...LXType.title, color: LX.ink },
+  noPrice: { ...LXType.bodyMedium, color: LX.inkMuted },
 });

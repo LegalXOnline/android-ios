@@ -63,6 +63,10 @@ export function Avatar({
         accessibilityLabel={accessibilityLabel}
         accessible={Boolean(accessibilityLabel)}
       >
+        {/* Under the photo, so a slow or missing one is a person, not a grey disc. */}
+        <Text style={[styles.initials, styles.behind, { fontSize: FONT_MAP[size], lineHeight: dimension }]}>
+          {initials.slice(0, 2).toUpperCase()}
+        </Text>
         <Image
           source={{ uri }}
           style={StyleSheet.absoluteFill}
@@ -94,4 +98,5 @@ const styles = StyleSheet.create({
   initials: {
     fontWeight: '500',
   },
+  behind: { textAlign: 'center', color: LX.inkMuted },
 });

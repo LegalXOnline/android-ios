@@ -10,7 +10,6 @@ import {
   AuthField,
   AuthFooter,
   AuthShell,
-  Checkbox,
   ErrorBanner,
   TextLink,
 } from './components';
@@ -21,7 +20,6 @@ export function LoginScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
 
@@ -92,7 +90,6 @@ export function LoginScreen() {
       />
 
       <View style={styles.row}>
-        <Checkbox checked={remember} onToggle={() => setRemember((v) => !v)} label="Remember me" />
         <TextLink
           label="Forgot password?"
           onPress={() => router.push('/(auth)/forgot-password')}
@@ -101,11 +98,11 @@ export function LoginScreen() {
 
       {errors.form && <ErrorBanner message={errors.form} />}
 
-      <AuthButton label="Sign In" onPress={submit} loading={busy} />
+      <AuthButton label="Sign in" onPress={submit} loading={busy} />
     </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
 });

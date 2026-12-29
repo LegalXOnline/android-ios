@@ -15,12 +15,12 @@ import {
   TonalIcon,
 } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { tagText } from '@features/orders/orderText';
 import { LX, LXShape, LXType } from '@theme';
 
 import { getServiceBySlug, type ServiceDetail } from '@services/services.service';
 
 import { ConsultBeforeFiling } from './components/ConsultBeforeFiling';
-import { HowItWorks } from './components/HowItWorks';
 
 export function ServiceDetailScreen() {
   const router = useRouter();
@@ -72,7 +72,14 @@ export function ServiceDetailScreen() {
     );
   }
 
-  const handleBuyNow = () => router.push(`/documents/${service.slug}` as Href);
+  // With nobody to choose, the useful next step is a conversation.
+  const nobody = service.lawyerCount === 0;
+  const handleBuyNow = () =>
+    router.push(
+      (nobody
+        ? { pathname: '/(tabs)/talk-to-lawyer', params: { topic: service.title } }
+        : `/documents/${service.slug}`) as Href,
+    );
 
   const requiredList = service.requiredDocs.filter((d) => d.required);
   const optionalList = service.requiredDocs.filter((d) => !d.required);
@@ -85,26 +92,20 @@ export function ServiceDetailScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
             <TonalIcon icon="document" size={64} tone="gold" iconSize={32} />
-            <Text style={styles.breadcrumb}>{service.breadcrumb}</Text>
             <Text style={styles.title}>{service.title}</Text>
             <Text style={styles.summary}>{service.description}</Text>
             <View style={styles.badges}>
-              <Badge label={service.tag} variant="tonal" />
-              {service.estimatedTime ? (
-                <Badge label={service.estimatedTime} variant="info" />
-              ) : null}
+              <Badge label={tagText(service.tag)} variant="tonal" />
             </View>
           </View>
 
           <View style={styles.priceCard}>
-            <Text style={styles.priceLabel}>Price</Text>
-            <Text style={styles.price}>{service.priceLine}</Text>
             <Text style={styles.priceNote}>
-              Each advocate sets their own price. Government charges, if any, are separate.
+              {service.lawyerCount === 0
+                ? 'No advocate offers this yet. You can still talk to one about it.'
+                : 'Each advocate sets their own price. Government charges, if any, are separate.'}
             </Text>
           </View>
-
-          <ConsultBeforeFiling serviceTitle={service.title} />
 
           <Section title="Key details">
             {service.keyPoints.map((point) => (
@@ -151,8 +152,9 @@ export function ServiceDetailScreen() {
             ))}
           </Section>
 
+          <ConsultBeforeFiling serviceTitle={service.title} />
+
           <Section title="How it works">
-            <HowItWorks />
             {service.howItWorks.map((step, i) => (
               <View key={step.title} style={styles.step}>
                 <View style={styles.stepNumber}>
@@ -188,7 +190,7 @@ export function ServiceDetailScreen() {
             style={styles.buyButton}
           >
             <Text style={styles.buyText}>
-              Choose a lawyer
+              {nobody ? 'Talk to a lawyer' : 'Choose a lawyer'}
             </Text>
             <Icon name="arrowRight" size={18} color={LX.onGold} />
           </SpringPressable>
@@ -233,7 +235,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 20 },
 
   hero: { alignItems: 'center', gap: 8 },
-  breadcrumb: { ...LXType.labelSmall, color: LX.inkMuted, marginTop: 4 },
   title: { ...LXType.headlineSmall, color: LX.ink, textAlign: 'center' },
   summary: { ...LXType.bodyMedium, color: LX.inkMuted, textAlign: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 },
@@ -244,8 +245,6 @@ const styles = StyleSheet.create({
     borderRadius: LXShape.md,
     backgroundColor: LX.surfaceSunken,
   },
-  priceLabel: { ...LXType.bodySmall, color: LX.inkMuted },
-  price: { ...LXType.headlineSmall, color: LX.ink },
   priceNote: { ...LXType.bodySmall, color: LX.inkMuted },
 
   section: { gap: 12 },

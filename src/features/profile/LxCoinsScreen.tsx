@@ -30,6 +30,7 @@ export function LxCoinsScreen() {
 
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // Re-read on focus so a top-up taken on the next screen is reflected the
   // moment the client comes back, rather than after a restart.
@@ -38,9 +39,13 @@ export function LxCoinsScreen() {
       let cancelled = false;
       getWalletBalance()
         .then((w) => {
-          if (!cancelled) setWallet(w);
+          if (cancelled) return;
+          setWallet(w);
+          setError('');
         })
-        .catch(() => undefined)
+        .catch((e: Error) => {
+          if (!cancelled) setError(e.message);
+        })
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
@@ -62,9 +67,12 @@ export function LxCoinsScreen() {
 
           <Text style={styles.label}>Available balance</Text>
           <Text style={styles.amount}>
-            {loading ? '—' : `${toCoins(wallet?.spendablePaise ?? 0)} coins`}
+            {wallet ? `${toCoins(wallet.spendablePaise)} coins` : '—'}
           </Text>
-          <Text style={styles.sub}>One coin is ₹1, spent on consultations by the minute.</Text>
+          <Text style={styles.sub}>1 coin = ₹1, for consultations and documents.</Text>
+
+          {/* A failed read is not a balance of zero. */}
+          {error ? <Text style={styles.sub}>{error}</Text> : null}
 
           {wallet && wallet.freeCreditPaise > 0 && (
             <Text style={styles.breakdown}>
@@ -85,7 +93,7 @@ export function LxCoinsScreen() {
           <Text style={styles.sectionTitle}>About LX Coins</Text>
           <Point text="Every account starts with ₹100 of welcome credit. It is a promotion, not money, so it cannot be refunded or withdrawn." />
           <Point text="Coins you buy never expire and are refundable while unspent." />
-          <Point text="A consultation is charged by the minute at the advocate's rate, from the welcome credit first." />
+          <Point text="A consultation is charged by the minute at the advocate's rate, from the welcome credit first. Documents use only coins you bought." />
         </View>
 
         <View style={styles.section}>
@@ -93,7 +101,7 @@ export function LxCoinsScreen() {
 
           {loading ? (
             <ActivityIndicator color={LX.goldText} style={styles.spinner} />
-          ) : transactions.length === 0 ? (
+          ) : !wallet ? null : transactions.length === 0 ? (
             // Said plainly. This used to show a fabricated "Welcome Bonus
             // Credits +250 LX" row dated to a day that never happened.
             <Text style={styles.empty}>
@@ -127,7 +135,7 @@ function Row({ txn, index, total }: { txn: WalletTransaction; index: number; tot
   return (
     <Animated.View entering={entering(index)} style={[styles.row, groupRadius(index, total)]}>
       <TonalIcon
-        icon={credit ? 'plusCircle' : 'phone'}
+        icon={credit ? 'plusCircle' : txn.reference_type?.includes('order') ? 'document' : 'phone'}
         size={40}
         tone={credit ? 'green' : 'gold'}
         iconSize={20}
@@ -147,6 +155,7 @@ function Row({ txn, index, total }: { txn: WalletTransaction; index: number; tot
       <Badge
         label={`${credit ? '+' : '−'}${Math.round(txn.amount)} LX`}
         variant={credit ? 'success' : 'tonal'}
+        style={styles.rowAmount}
       />
     </Animated.View>
   );
@@ -187,6 +196,7 @@ const styles = StyleSheet.create({
     backgroundColor: LX.surfaceSunken,
   },
   rowText: { flex: 1, minWidth: 0 },
+  rowAmount: { alignSelf: 'center' },
   rowTitle: { ...LXType.titleSmall, color: LX.ink },
   rowDate: { ...LXType.bodySmall, color: LX.inkMuted },
 });

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@shared/components';
 import { LXShadow, LXShape } from '@theme';
-import { Auth, AuthFont } from './tokens';
+import { Auth } from './tokens';
 
 const LOGO = require('../../../../assets/images/legalx-mark.png');
 
@@ -84,26 +84,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
+    paddingHorizontal: 8,
   },
-  barButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  barButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   logo: { width: 30, height: 30, borderRadius: LXShape.sm },
   wordmark: {
-    fontFamily: AuthFont.serif,
     fontSize: 21,
     fontWeight: '700',
     color: Auth.ink,
     letterSpacing: -0.2,
   },
-  scroll: { paddingHorizontal: 22, paddingTop: 18, gap: 0 },
+  scroll: { paddingHorizontal: 20, paddingTop: 18, gap: 0 },
   title: {
-    fontFamily: AuthFont.serif,
-    fontSize: 38,
-    lineHeight: 44,
+    fontSize: 32,
+    lineHeight: 40,
     fontWeight: '700',
     color: Auth.ink,
-    letterSpacing: -0.8,
   },
   subtitle: {
     fontSize: 16,

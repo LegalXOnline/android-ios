@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@shared/components';
 import { Colors, FontSize, FontWeight, Radii, Shadows, Spacing, Typography } from '@theme';
+import { categoryLabel } from '@services/knowledge.service';
 import type { ArticlePayload } from '../knowledge.placeholder';
 
 interface ArticleCardProps {
@@ -25,9 +26,9 @@ export function ArticleCard({ article, onPress, onBookmarkToggle }: ArticleCardP
 
         <View style={styles.info}>
           <View style={styles.topRow}>
-            <Text style={styles.category}>{article.category.toUpperCase()}</Text>
-            <Text style={styles.dot}>•</Text>
-            <Text style={styles.readingTime}>{article.readingTime}</Text>
+            <Text style={styles.category}>
+              {[categoryLabel(article.category), article.readingTime].filter(Boolean).join(' · ')}
+            </Text>
           </View>
 
           <Text style={styles.title} numberOfLines={2}>
@@ -35,8 +36,9 @@ export function ArticleCard({ article, onPress, onBookmarkToggle }: ArticleCardP
           </Text>
 
           <View style={styles.bottomRow}>
-            <Text style={styles.author}>{article.author}</Text>
-            <Text style={styles.date}>{article.publishedDate}</Text>
+            <Text style={styles.date}>
+              {[article.author, article.publishedDate].filter(Boolean).join(' · ')}
+            </Text>
           </View>
         </View>
       </Pressable>
@@ -101,18 +103,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   category: {
-    fontSize: 10,
+    fontSize: FontSize.bodySmall,
     fontWeight: FontWeight.semibold,
     color: Colors.primary,
-    letterSpacing: 0.5,
-  },
-  dot: {
-    fontSize: 10,
-    color: Colors.textSecondary,
-  },
-  readingTime: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
   },
   title: {
     ...Typography.h2,
@@ -125,11 +118,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     marginTop: 2,
-  },
-  author: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.medium,
-    color: Colors.textSecondary,
   },
   date: {
     fontSize: FontSize.bodySmall,

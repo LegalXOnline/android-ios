@@ -69,11 +69,11 @@ export function ListRow({
     <>
       {icon && <TonalIcon icon={icon} size={40} tone={danger ? 'danger' : tone} iconSize={20} />}
       <View style={styles.text}>
-        <Text style={[styles.title, { color: titleColor }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
+          <Text style={styles.subtitle} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}

@@ -107,7 +107,7 @@ export function KnowledgeHomeScreen() {
         onLayout={measureHeader}
         style={[
           styles.header,
-          { paddingTop: insets.top + 10, transform: [{ translateY }] },
+          { paddingTop: insets.top + 24, transform: [{ translateY }] },
         ]}
       >
         <Animated.View onLayout={measureTitle} style={[styles.titleBlock, { opacity: titleOpacity }]}>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingBottom: 12,
     backgroundColor: LX.bg,
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     backgroundColor: LX.border,
   },
   titleBlock: { gap: 6, paddingBottom: 12 },
-  title: { ...LXType.display, fontSize: 30, lineHeight: 36, color: LX.ink },
+  title: { ...LXType.display, color: LX.ink },
   subtitle: { ...LXType.bodySmall, color: LX.inkMuted },
 
   segmented: {
