@@ -102,50 +102,6 @@ export async function topUpWallet(
   };
 }
 
-interface ApplicationOrder {
-  orderId: string;
-  amount: number;
-  currency: string;
-  keyId: string;
-  testMode: boolean;
-  serviceTitle: string | null;
-  govtDuty: string | null;
-}
-
-export type ApplicationPaymentOutcome =
-  | { status: 'paid'; applicationId: string }
-  | { status: 'cancelled' }
-  | { status: 'failed'; reason: string };
-
-/**
- * Pays for a document application that has already been submitted.
- *
- * The price is the server's: create-order reads it from the catalogue against
- * the application id, so the app never names an amount.
- */
-export async function payForApplication(
-  applicationId: string,
-): Promise<ApplicationPaymentOutcome> {
-  const order = await api<ApplicationOrder>('/api/payment/create-order', {
-    method: 'POST',
-    body: { applicationId },
-  });
-
-  const result = await openCheckout(order.orderId, order.serviceTitle ?? 'LegalX service');
-  if (result.status !== 'ok') return result;
-
-  await api('/api/payment/verify', {
-    method: 'POST',
-    body: {
-      razorpayOrderId: result.orderId,
-      razorpayPaymentId: result.paymentId,
-      razorpaySignature: result.signature,
-    },
-  });
-
-  return { status: 'paid', applicationId };
-}
-
 type CheckoutResult =
   | { status: 'ok'; orderId: string; paymentId: string; signature: string }
   | { status: 'cancelled' }

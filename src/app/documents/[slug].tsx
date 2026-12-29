@@ -1,5 +1,5 @@
-import { DocumentUploadScreen } from '@features/documentation/DocumentUploadScreen';
+import { ChooseLawyerScreen } from '@features/orders/ChooseLawyerScreen';
 
-export default function DocumentUploadRoute() {
-  return <DocumentUploadScreen />;
+export default function ChooseLawyerRoute() {
+  return <ChooseLawyerScreen />;
 }

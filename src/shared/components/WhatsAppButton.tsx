@@ -20,7 +20,7 @@ const NUMBER = (process.env.EXPO_PUBLIC_WHATSAPP_NUMBER ?? '918252208569').repla
  * live call it would sit on the mute and hang-up controls, and the billing
  * screens end in a decision that should not have a second button beside it.
  */
-const HIDDEN_PREFIXES = ['/consultation', '/billing'];
+const HIDDEN_PREFIXES = ['/consultation', '/billing', '/documents', '/orders'];
 
 /** Screens whose own action is pinned to the bottom edge, so this clears it. */
 const RAISED_PREFIXES = ['/lawyer', '/documents'];

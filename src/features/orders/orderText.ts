@@ -1,0 +1,78 @@
+/** Words and formats for a document order. No imports, so it runs under node --test. */
+
+export function rupees(paise: number | null | undefined): string {
+  if (paise == null) return '—';
+  const whole = paise % 100 === 0;
+  return `₹${(paise / 100).toLocaleString('en-IN', {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export type Tone = 'info' | 'warning' | 'success' | 'danger';
+
+export function statusText(status: string, openOffer: boolean): { label: string; tone: Tone; hint: string } {
+  switch (status) {
+    case 'new':
+      return openOffer
+        ? { label: 'Finding a lawyer', tone: 'warning', hint: 'Your lawyer did not take it. Other verified lawyers can now accept it.' }
+        : { label: 'Waiting for lawyer', tone: 'warning', hint: 'The lawyer has not accepted it yet. You can still cancel.' };
+    case 'accepted':
+      return { label: 'Accepted', tone: 'info', hint: 'Your lawyer has taken up the order.' };
+    case 'in_progress':
+      return { label: 'In progress', tone: 'info', hint: 'Your document is being prepared.' };
+    case 'awaiting_client':
+      return { label: 'Needs your input', tone: 'warning', hint: 'Your lawyer is waiting for information from you.' };
+    case 'delivered':
+      return { label: 'Delivered', tone: 'success', hint: 'Your document is ready to download.' };
+    case 'completed':
+      return { label: 'Completed', tone: 'success', hint: 'This order is complete.' };
+    case 'cancelled':
+      return { label: 'Cancelled', tone: 'danger', hint: 'This order was cancelled. Any refund is shown below.' };
+    case 'refunded':
+      return { label: 'Refunded', tone: 'danger', hint: 'This order was refunded.' };
+    default:
+      return { label: status, tone: 'info', hint: '' };
+  }
+}
+
+/** Only before a lawyer accepts. The server enforces the same rule. */
+export const canCancel = (status: string): boolean => status === 'new';
+
+export const canDownload = (status: string): boolean => status === 'delivered' || status === 'completed';
+
+export function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function shortDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+/** "rent-agreement" -> "Rent Agreement", for when the catalogue has not loaded. */
+export function titleFromSlug(slug: string): string {
+  return slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
+/** An idempotency key in uuid v4 shape. Uniqueness is what matters, not secrecy. */
+export function newRequestId(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r % 4) + 8).toString(16);
+  });
+}
+
+export interface CatalogueNumbers {
+  priceLine: string;
+  priceNumeric: number;
+  fromPriceRupees?: number | null;
+  lawyerCount?: number | null;
+}
+
+/** The catalogue price is now whatever the lawyers ask, not the old package price. */
+export function withLawyerPrice<T extends CatalogueNumbers>(s: T): T {
+  if (s.fromPriceRupees != null) {
+    return { ...s, priceLine: `From ₹${s.fromPriceRupees.toLocaleString('en-IN')}`, priceNumeric: s.fromPriceRupees };
+  }
+  return { ...s, priceLine: s.lawyerCount === 0 ? 'No lawyer yet' : 'See lawyer prices', priceNumeric: 0 };
+}

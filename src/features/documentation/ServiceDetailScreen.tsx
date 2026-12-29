@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuth } from '@providers/AuthProvider';
 import {
   AppHeader,
   Badge,
@@ -19,7 +18,6 @@ import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
 import { getServiceBySlug, type ServiceDetail } from '@services/services.service';
-import { getBillingOrder, setBillingOrder } from '../billing/billing.store';
 
 import { ConsultBeforeFiling } from './components/ConsultBeforeFiling';
 import { HowItWorks } from './components/HowItWorks';
@@ -29,7 +27,6 @@ export function ServiceDetailScreen() {
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
 
   const [service, setService] = useState<ServiceDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -75,29 +72,7 @@ export function ServiceDetailScreen() {
     );
   }
 
-  const handleBuyNow = () => {
-    const existing = getBillingOrder();
-    const price = service.priceNumeric;
-    setBillingOrder({
-      order_type: 'document',
-      item_id: service.slug,
-      item_title: service.title,
-      price,
-      discount_amount: 0,
-      tax_amount: Math.round(price * 0.18),
-      total_amount: Math.round(price * 1.18),
-      // From the session. A blank field is honest; a made-up name is not.
-      user_name: user ? `${user.firstName} ${user.lastName}`.trim() : '',
-      user_email: user?.email ?? '',
-      user_phone: existing.user_phone ?? '',
-    });
-
-    if (service.requiredDocs.length > 0) {
-      router.push(`/documents/${service.slug}` as Href);
-      return;
-    }
-    router.push('/billing' as Href);
-  };
+  const handleBuyNow = () => router.push(`/documents/${service.slug}` as Href);
 
   const requiredList = service.requiredDocs.filter((d) => d.required);
   const optionalList = service.requiredDocs.filter((d) => !d.required);
@@ -122,10 +97,10 @@ export function ServiceDetailScreen() {
           </View>
 
           <View style={styles.priceCard}>
-            <Text style={styles.priceLabel}>Package price</Text>
+            <Text style={styles.priceLabel}>Price</Text>
             <Text style={styles.price}>{service.priceLine}</Text>
             <Text style={styles.priceNote}>
-              Includes GST, government portal filing and an advocate review.
+              Each advocate sets their own price. Government charges, if any, are separate.
             </Text>
           </View>
 
@@ -202,7 +177,7 @@ export function ServiceDetailScreen() {
 
         <View style={[styles.actionBar, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.actionText}>
-            <Text style={styles.actionLabel}>Total</Text>
+            <Text style={styles.actionLabel}>Price</Text>
             <Text style={styles.actionPrice}>{service.priceLine}</Text>
           </View>
 
@@ -213,7 +188,7 @@ export function ServiceDetailScreen() {
             style={styles.buyButton}
           >
             <Text style={styles.buyText}>
-              {service.requiredDocs.length > 0 ? 'Continue' : 'Buy now'}
+              Choose a lawyer
             </Text>
             <Icon name="arrowRight" size={18} color={LX.onGold} />
           </SpringPressable>

@@ -32,6 +32,11 @@ function routeFor(url: unknown): Href | null {
     return { pathname: '/profile/notifications' };
   }
 
+  const order = /^\/orders\/([0-9a-fA-F-]{36})$/.exec(url);
+  if (order) {
+    return { pathname: '/orders/[id]', params: { id: order[1] } } as unknown as Href;
+  }
+
   if (/^\/orders?\b/.test(url)) return { pathname: '/profile/orders' };
   if (/^\/wallet\b|^\/lx-coins\b/.test(url)) return { pathname: '/profile/lx-coins' };
 

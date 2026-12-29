@@ -53,6 +53,8 @@ export default function RootLayout() {
         {/* A live consultation — chat, voice or video */}
         <Stack.Screen name="consultation" options={{ headerShown: false }} />
         <Stack.Screen name="lawyer" options={{ headerShown: false }} />
+        <Stack.Screen name="documents" options={{ headerShown: false }} />
+        <Stack.Screen name="orders" options={{ headerShown: false }} />
         <Stack.Screen name="billing" options={{ headerShown: false }} />
         {/* 404 fallback */}
         <Stack.Screen name="+not-found" />

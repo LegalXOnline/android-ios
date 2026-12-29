@@ -1,5 +1,5 @@
-import { OrdersScreen } from '@features/profile/OrdersScreen';
+import { MyOrdersScreen } from '@features/orders/MyOrdersScreen';
 
 export default function OrdersRoute() {
-  return <OrdersScreen />;
+  return <MyOrdersScreen />;
 }

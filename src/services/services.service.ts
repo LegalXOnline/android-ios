@@ -1,3 +1,4 @@
+import { withLawyerPrice } from '@features/orders/orderText';
 import { api } from './api';
 import { uploadMultipart } from './upload';
 
@@ -21,6 +22,9 @@ export interface ServiceCard {
   duration: string;
   estimatedTime: string;
   legalAct: string;
+  /** Lowest price any lawyer asks, and how many offer it. Null when unknown. */
+  fromPriceRupees?: number | null;
+  lawyerCount?: number | null;
 }
 export interface ServiceRequiredDoc {
   id: string;
@@ -48,11 +52,12 @@ export interface ServiceDetail extends ServiceCard {
   faqs: ServiceFaq[];
   requiredDocs: ServiceRequiredDoc[];
   howItWorks: ServiceStep[];
+  howItWorksLawyerPriced?: ServiceStep[];
   pricing: { drafting: number; govtDuty: string; platformFee: number; total: string };
 }
 export async function getServices(): Promise<ServiceCard[]> {
   const data = await api<{ services: ServiceCard[] }>('/api/services', { auth: false });
-  return data.services;
+  return data.services.map(withLawyerPrice);
 }
 export async function getServiceBySlug(slug: string): Promise<ServiceDetail | null> {
   try {
@@ -60,7 +65,8 @@ export async function getServiceBySlug(slug: string): Promise<ServiceDetail | nu
       `/api/services/${encodeURIComponent(slug)}`,
       { auth: false },
     );
-    return data.service;
+    const s = data.service;
+    return withLawyerPrice({ ...s, howItWorks: s.howItWorksLawyerPriced ?? s.howItWorks });
   } catch {
     return null;
   }

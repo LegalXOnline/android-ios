@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
+import { forgetFailedRefresh } from './refreshCooldown';
+
 /**
  * One Supabase client for the whole app.
  *
@@ -45,6 +47,9 @@ export const supabase = createClient(url, anonKey, {
 
 /** Current access token, refreshed by the client if it has expired. */
 export async function getAccessToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  // A refresh that never reached the server is remembered for a minute. Drop
+  // that memory so the next request, or "Try again", really asks.
+  if (error?.name === 'AuthRetryableFetchError') forgetFailedRefresh(supabase.auth);
   return data.session?.access_token ?? null;
 }
