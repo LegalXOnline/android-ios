@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "LegalX",
-    "slug": "legalx-mobile",
+    "slug": "legalx-user-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/app-icon.png",
@@ -93,9 +93,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "62c91cd9-f3ca-4cc9-9f9b-c0c733351ee7"
+        "projectId": "3f803145-f66e-497e-84b5-755b88babff6"
       }
     },
-    "owner": "karolix"
+    "owner": "princekumar7023s-team"
   }
 }
