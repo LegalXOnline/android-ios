@@ -219,7 +219,15 @@ export function ChatRoomScreen({
               : 'Your credit is about to run out. Top up to keep going.'}
           </Text>
           <Pressable
-            onPress={() => router.push('/billing/buy-coins' as Href)}
+            onPress={() =>
+              router.push({
+                pathname: '/billing/buy-coins',
+                // Without these the top-up still pays into the wallet, but
+                // leaves this consultation's own hold untouched — the server
+                // only raises it when a top-up is opened carrying them.
+                params: { consultationId, extendToMinutes: '120' },
+              } as Href)
+            }
             accessibilityRole="button"
             hitSlop={8}
           >

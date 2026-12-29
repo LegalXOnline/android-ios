@@ -1,3 +1,4 @@
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ function mmss(total: number): string {
  */
 export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave: () => void }) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const video = session.type === 'video';
 
   const {
@@ -167,24 +169,31 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
       )
     : 0;
 
-  const hangUp = useCallback(async () => {
-    setEnding(true);
-    try {
-      await leave();
-      await endConsultation(session.consultationId);
-    } catch {
-      // Leaving locally already happened; a failed settle is the server's
-      // problem to reconcile, not a reason to trap the user in the call.
-    } finally {
-      onLeave();
-    }
-  }, [leave, session.consultationId, onLeave]);
+  const hangUp = useCallback(
+    async (reason?: 'peer_left') => {
+      setEnding(true);
+      try {
+        await leave();
+        await endConsultation(session.consultationId, reason);
+      } catch {
+        // Leaving locally already happened; a failed settle is the server's
+        // problem to reconcile, not a reason to trap the user in the call.
+      } finally {
+        onLeave();
+      }
+    },
+    [leave, session.consultationId, onLeave],
+  );
 
   // The moment the other side hangs up, this side follows. A call with one
   // participant is over, and leaving it running keeps billing a dead line.
+  // `peer_left` says it was THEIR connection that dropped, not a choice this
+  // side made, so the server leaves it open for its grace rather than
+  // settling it outright — a flaky network reconnecting mid-drop still gets
+  // to save the call with a top-up instead of losing it to a false hang-up.
   useEffect(() => {
     if (!remoteLeft) return;
-    const t = setTimeout(() => void hangUp(), 1200);
+    const t = setTimeout(() => void hangUp('peer_left'), 1200);
     return () => clearTimeout(t);
   }, [remoteLeft, hangUp]);
 
@@ -275,10 +284,19 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         </View>
 
         {lowBalance && (
-          <View style={styles.lowBalance}>
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/billing/buy-coins',
+                params: { consultationId: session.consultationId, extendToMinutes: '120' },
+              } as Href)
+            }
+            accessibilityRole="button"
+            style={styles.lowBalance}
+          >
             <Icon name="plusCircle" size={16} color={LX.onStage} />
             <Text style={styles.lowBalanceText}>Running low — top up to keep talking</Text>
-          </View>
+          </Pressable>
         )}
       </View>
 
@@ -308,7 +326,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         )}
 
         <Pressable
-          onPress={hangUp}
+          onPress={() => void hangUp()}
           disabled={ending}
           accessibilityRole="button"
           accessibilityLabel="End call"

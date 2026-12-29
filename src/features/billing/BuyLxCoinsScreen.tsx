@@ -18,7 +18,15 @@ import { getWalletBalance, toCoins } from '@services/profile.service';
 
 import { StickyBottomCTA } from './components/StickyBottomCTA';
 
-export function BuyLxCoinsScreen() {
+export function BuyLxCoinsScreen({
+  extendConsultationId,
+  extendToMinutes,
+}: {
+  /** Set when this screen was opened from a running call or chat, so the
+   *  same top-up also raises that consultation's held credit. */
+  extendConsultationId?: string;
+  extendToMinutes?: number;
+}) {
   const goBack = useGoBack();
 
   const [packs, setPacks] = useState<CoinPack[]>([]);
@@ -64,7 +72,13 @@ export function BuyLxCoinsScreen() {
     setPaying(true);
     setNotice(null);
     try {
-      const outcome = await topUpWallet(selected.priceRupees * 100, selected.id);
+      const outcome = await topUpWallet(
+        selected.priceRupees * 100,
+        selected.id,
+        extendConsultationId
+          ? { consultationId: extendConsultationId, toMinutes: extendToMinutes ?? 120 }
+          : undefined,
+      );
 
       if (outcome.status === 'paid') {
         setCoins(Math.floor(outcome.walletPaise / 100));
@@ -74,6 +88,9 @@ export function BuyLxCoinsScreen() {
             ? `Added ${outcome.creditedPaise / 100} coins, including ${bonus} bonus.`
             : `Added ${outcome.creditedPaise / 100} coins.`,
         );
+        // Back to the call or chat rather than leaving the reader stranded on
+        // a "coins added" screen with no way back to what they came to pay for.
+        if (extendConsultationId) setTimeout(goBack, 1200);
         return;
       }
 
@@ -85,7 +102,7 @@ export function BuyLxCoinsScreen() {
     } finally {
       setPaying(false);
     }
-  }, [selected, paying]);
+  }, [selected, paying, extendConsultationId, extendToMinutes, goBack]);
 
   if (loading) {
     return (
@@ -127,6 +144,14 @@ export function BuyLxCoinsScreen() {
             <Text style={styles.balanceCoins}>{coins ?? 0} LX coins</Text>
             <Text style={styles.balanceNote}>One coin is ₹1, charged by the minute.</Text>
           </Animated.View>
+
+          {extendConsultationId && (
+            <View style={styles.testBanner}>
+              <Text style={styles.testText}>
+                Topping up now also adds this time to your ongoing consultation.
+              </Text>
+            </View>
+          )}
 
           {testMode && (
             <View style={styles.testBanner}>
