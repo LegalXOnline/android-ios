@@ -43,3 +43,10 @@ example
 /ios
 /android
 ._*
+
+# Firebase files: the app file goes to EAS as a secret, the key to EAS credentials.
+# See docs/PUSH_SETUP.md. Never commit either.
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*firebase-adminsdk*.json
