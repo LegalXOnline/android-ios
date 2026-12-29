@@ -13,17 +13,18 @@ export type ConsultationType = 'chat' | 'voice' | 'video';
 
 export interface InitiateResult {
   consultationId: string;
-  /** 'balance' means credit covered it; 'razorpay' means payment is required. */
-  fundedBy: 'balance' | 'razorpay';
+  /**
+   * Always 'balance': consultations are paid from the wallet only. A balance
+   * that cannot cover one is refused outright (402 OUT_OF_CREDIT / 409
+   * BALANCE_IN_USE, thrown as an ApiError) rather than returned as a result.
+   */
+  fundedBy: 'balance';
   channelName?: string;
   agoraAppId?: string;
   authToken?: string;
   uid?: number;
   lawyerName?: string;
   type: ConsultationType;
-  /** Razorpay path only. */
-  razorpayOrderId?: string;
-  amount?: number;
   creditHeldPaise?: number;
   creditBalancePaise?: number;
 }
@@ -112,8 +113,17 @@ export function reportMediaConnected(consultationId: string) {
   );
 }
 
-export function endConsultation(consultationId: string) {
-  return api<{ ok?: boolean }>(`/api/consultations/${consultationId}/end`, { method: 'POST' });
+/**
+ * `reason: 'peer_left'` tells the server this side is reporting that the
+ * OTHER one dropped, not that anybody chose to hang up — it is left open for
+ * its grace period rather than settled outright, so a reconnect or a top-up
+ * already in flight can still save it. Omit it for an actual hang-up.
+ */
+export function endConsultation(consultationId: string, reason?: 'peer_left') {
+  return api<{ ok?: boolean }>(`/api/consultations/${consultationId}/end`, {
+    method: 'POST',
+    body: reason ? { reason } : undefined,
+  });
 }
 
 // ── Chat ────────────────────────────────────────────────────────────────────

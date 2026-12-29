@@ -188,12 +188,10 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
     setStarting(true);
     setStartError(null);
     try {
+      // A short balance never reaches here as a result — the server now
+      // refuses it outright (402 OUT_OF_CREDIT / 409 BALANCE_IN_USE), with a
+      // message specific enough to show as-is, caught below.
       const result = await initiateConsultation({ lawyerId: lawyer.id, type: mode });
-
-      if (result.fundedBy === 'razorpay') {
-        setStartError('Your balance will not cover this. Add coins and try again.');
-        return;
-      }
 
       router.push({
         pathname: '/consultation/[id]',

@@ -53,11 +53,27 @@ const RETURN_URL = Linking.createURL('pay');
  * Cancellation is a normal outcome, not an error — people change their minds
  * at a payment screen, and throwing would make the caller treat that as a
  * fault worth reporting.
+ *
+ * `extend` is how a top-up started from a running call or chat also raises
+ * that consultation's held credit, in the same request that pays — the
+ * server reads `extendConsultationId`/`extendToMinutes` back off this same
+ * order at /verify, so a top-up that omits them tops up the wallet only and
+ * leaves the consultation's hold untouched.
  */
-export async function topUpWallet(amountPaise: number, packId?: string): Promise<PaymentOutcome> {
+export async function topUpWallet(
+  amountPaise: number,
+  packId?: string,
+  extend?: { consultationId: string; toMinutes: number },
+): Promise<PaymentOutcome> {
   const order = await api<TopupOrder>('/api/wallet/topup/order', {
     method: 'POST',
-    body: packId ? { amountPaise, packId } : { amountPaise },
+    body: {
+      amountPaise,
+      ...(packId ? { packId } : {}),
+      ...(extend
+        ? { extendConsultationId: extend.consultationId, extendToMinutes: extend.toMinutes }
+        : {}),
+    },
   });
 
   const result = await openCheckout(order.orderId, 'LX Coins top-up');
