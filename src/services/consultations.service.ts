@@ -182,12 +182,30 @@ export interface ConsultationSummary {
   started_at: string | null;
   ended_at: string | null;
   fee_per_minute: number | null;
-  lawyer_name?: string | null;
+  lawyer_id: string;
+  /** What was taken from the wallet. Null until the server has settled it. */
+  credits_charged_paise: number | null;
 }
 
-export async function getMyConsultations(): Promise<ConsultationSummary[]> {
-  const data = await api<{ consultations: ConsultationSummary[] }>('/api/consultations/my');
-  return data.consultations ?? [];
+export async function getMyConsultations(
+  page = 1,
+): Promise<{ consultations: ConsultationSummary[]; hasMore: boolean }> {
+  const { consultations, pagination } = await api<{
+    consultations: ConsultationSummary[];
+    pagination: { limit: number; total: number };
+  }>(`/api/consultations/my?page=${page}`);
+  return { consultations, hasMore: page * pagination.limit < pagination.total };
+}
+
+/**
+ * Rates the lawyer, not the one consultation: only ratings of the lawyer count
+ * towards the figure on their profile. A second one replaces the first.
+ */
+export function rateLawyer(lawyerId: string, rating: number, comment?: string) {
+  return api('/api/consultations/review', {
+    method: 'POST',
+    body: { targetId: lawyerId, targetType: 'lawyer', rating, ...(comment ? { comment } : {}) },
+  });
 }
 
 

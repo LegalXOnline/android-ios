@@ -17,7 +17,7 @@ export {
 } from './primitives';
 export type { BadgeVariant, IconName, TonalTone, ListRowProps, ConnectedOption } from './primitives';
 
-export { AppTextInput } from './form';
+export { AppTextInput, StarRating } from './form';
 
 export { ServiceCard, LawyerCard } from './cards';
 export type { ServiceCardProps, LawyerCardData, LawyerCardProps, ConsultMode } from './cards';

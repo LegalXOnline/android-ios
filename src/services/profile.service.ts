@@ -98,6 +98,8 @@ export interface AppNotification {
   message: string;
   type: string;
   link: string | null;
+  /** Same shape as a push payload's data: orderId, screen and so on. */
+  data: Record<string, unknown> | null;
   is_read: boolean;
   created_at: string;
 }
@@ -105,4 +107,12 @@ export interface AppNotification {
 export async function getNotifications(): Promise<AppNotification[]> {
   const data = await api<{ notifications: AppNotification[] }>('/api/notifications?pageSize=50');
   return data.notifications ?? [];
+}
+
+export function markNotificationRead(id: string) {
+  return api(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' });
+}
+
+export function markAllNotificationsRead() {
+  return api('/api/notifications/read-all', { method: 'PATCH' });
 }

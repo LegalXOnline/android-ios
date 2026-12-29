@@ -26,6 +26,8 @@ import { useKeyboardHeight } from '@shared/hooks/useKeyboardHeight';
 import { Icon } from '@shared/components';
 import { LX, LXShape, LXType, M3 } from '@theme';
 
+import { RateLawyerCard } from './RateLawyerCard';
+
 /** How often the transcript is re-read. Matches the website's chat room. */
 const POLL_MS = 4000;
 
@@ -46,12 +48,15 @@ export function ChatRoomScreen({
   counterpartName,
   feePerMinute,
   topic,
+  lawyerId,
 }: {
   consultationId: string;
   counterpartName?: string;
   feePerMinute?: number | null;
   /** The document this consultation started from, if any. */
   topic?: string;
+  /** Whom to rate once it is over. */
+  lawyerId?: string | null;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -328,6 +333,7 @@ export function ChatRoomScreen({
               <Text style={styles.endedText}>
                 This consultation has ended{cost !== null ? ` · ₹${cost} charged` : ''}.
               </Text>
+              {startedAt && lawyerId ? <RateLawyerCard lawyerId={lawyerId} lawyerName={counterpartName} /> : null}
             </View>
           ) : (
             <View style={[styles.composer, { paddingBottom: (keyboard ? 0 : insets.bottom) + 10 }]}>

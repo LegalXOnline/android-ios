@@ -29,7 +29,7 @@ function mmss(total: number): string {
  * the uid all come from the server — the App Certificate never reaches a
  * device, so a token cannot be minted here.
  */
-export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave: () => void }) {
+export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave: (talked: boolean) => void }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const video = session.type === 'video';
@@ -179,10 +179,10 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
         // Leaving locally already happened; a failed settle is the server's
         // problem to reconcile, not a reason to trap the user in the call.
       } finally {
-        onLeave();
+        onLeave(startedAt !== null);
       }
     },
-    [leave, session.consultationId, onLeave],
+    [leave, session.consultationId, startedAt, onLeave],
   );
 
   // The moment the other side hangs up, this side follows. A call with one
@@ -222,7 +222,7 @@ export function CallRoom({ session, onLeave }: { session: AgoraSession; onLeave:
             ? ' Open the build on a device to take the call.'
             : ' Rebuild the app to include it.'}
         </Text>
-        <Pressable onPress={onLeave} style={styles.secondary}>
+        <Pressable onPress={() => onLeave(false)} style={styles.secondary}>
           <Text style={styles.secondaryLabel}>Go back</Text>
         </Pressable>
       </View>

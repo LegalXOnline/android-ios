@@ -1,455 +1,192 @@
-import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader,
+import { RateLawyerCard } from '@features/consultation/RateLawyerCard';
+import { getMyConsultations, type ConsultationSummary } from '@services/consultations.service';
+import { getLawyers } from '@services/lawyers.service';
+import {
+  AppHeader,
   Badge,
   Chip,
   EmptyState,
+  ErrorState,
+  Icon,
+  LoadingIndicator,
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
-  type BadgeVariant, Icon } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
-import { getMyConsultations } from '@services/consultations.service';
+} from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { LX, LXShape, LXType } from '@theme';
 
-import {
-  type ConsultationHistoryPayload,
-  type ConsultationMode,
-  type ConsultationStatus,
-} from './profile.placeholder';
+const MODE_ICON = { chat: 'chat', voice: 'phone', video: 'video' } as const;
+const MODE_NAME = { chat: 'Chat', voice: 'Voice call', video: 'Video call' } as const;
+
+type Kind = 'Open' | 'Completed' | 'Cancelled';
+const TONE = { Open: 'warning', Completed: 'success', Cancelled: 'danger' } as const;
+
+const kindOf = (status: string): Kind =>
+  status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : 'Open';
+
+function duration(c: ConsultationSummary): string | null {
+  if (!c.started_at || !c.ended_at) return null;
+  const minutes = Math.ceil((new Date(c.ended_at).getTime() - new Date(c.started_at).getTime()) / 60_000);
+  return `${Math.max(1, minutes)} min`;
+}
 
 export function CallHistoryScreen() {
   const router = useRouter();
-  const goBack = useGoBack();
-  const [consultations, setConsultations] = useState<ConsultationHistoryPayload[]>([]);
-  const [loading, setLoading] = useState(true);
+  const goBack = useGoBack('/profile');
+  const [rows, setRows] = useState<ConsultationSummary[] | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<'All' | Kind>('All');
+  const [ratingId, setRatingId] = useState<string | null>(null);
 
-  // Real sessions, from the same endpoint the website reads. The row carries
-  // per-minute fee and timestamps; the amount is what those actually produced.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const rows = await getMyConsultations();
-        if (cancelled) return;
-        setConsultations(
-          rows.map((c: Awaited<ReturnType<typeof getMyConsultations>>[number]) => {
-            const seconds =
-              c.started_at && c.ended_at
-                ? Math.max(
-                    0,
-                    Math.floor(
-                      (new Date(c.ended_at).getTime() - new Date(c.started_at).getTime()) / 1000,
-                    ),
-                  )
-                : 0;
-            const minutes = seconds > 0 ? Math.ceil(seconds / 60) : 0;
-
-            return {
-              id: c.id,
-              lawyerId: '',
-              lawyerName: c.lawyer_name ?? 'Advocate',
-              lawyerTitle: '',
-              mode: (c.type.charAt(0).toUpperCase() + c.type.slice(1)) as ConsultationMode,
-              date: new Date(c.created_at).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              }),
-              duration: minutes > 0 ? `${minutes} min` : '—',
-              amount: minutes * (c.fee_per_minute ?? 0),
-              status: (c.status === 'completed'
-                ? 'Completed'
-                : c.status === 'cancelled'
-                  ? 'Cancelled'
-                  : 'Upcoming') as ConsultationStatus,
-            };
-          }),
-        );
-      } catch {
-        // An empty history is the honest answer to a failed read.
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(() => {
+    // The history rows carry only the lawyer's id; the directory has the name.
+    getLawyers()
+      .then((all) => setNames(Object.fromEntries(all.map((l) => [l.slug, l.name]))))
+      .catch(() => undefined);
+    return getMyConsultations().then(
+      (page) => {
+        setRows(page.consultations);
+        setNextPage(page.hasMore ? 2 : null);
+        setError('');
+      },
+      (e: Error) => setError(e.message),
+    );
   }, []);
-  const [filterTab, setFilterTab] = useState<'All' | ConsultationStatus>('All');
-  const [selectedConsultation, setSelectedConsultation] =
-    useState<ConsultationHistoryPayload | null>(null);
 
-  const filteredConsultations = consultations.filter((item) => {
-    if (filterTab === 'All') return true;
-    return item.status.toLowerCase() === filterTab.toLowerCase();
-  });
-
-  const getStatusBadgeVariant = (status: ConsultationStatus): BadgeVariant => {
-    switch (status) {
-      case 'Upcoming':
-        return 'warning';
-      case 'Completed':
-        return 'success';
-      case 'Cancelled':
-        return 'danger';
-      default:
-        return 'default';
-    }
-  };
-
-  const handleBookAgain = (lawyerId: string) => {
-    router.push(`/lawyer/${lawyerId}` as Href);
-  };
-
-  const renderItem = ({ item }: { item: ConsultationHistoryPayload }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <View style={styles.iconBox}>
-          <Icon
-            name={item.mode === 'Video' ? 'video' : item.mode === 'Voice' ? 'phone' : 'chat'}
-            size={22}
-            color={Colors.primary}
-          />
-        </View>
-
-        <View style={styles.headerInfo}>
-          <Text style={styles.lawyerName}>{item.lawyerName}</Text>
-          <Text style={styles.lawyerTitle}>{item.lawyerTitle}</Text>
-          <Text style={styles.dateText}>
-            {item.date} • {item.duration} ({item.mode})
-          </Text>
-        </View>
-
-        <Badge
-          label={item.status}
-          variant={getStatusBadgeVariant(item.status)}
-        />
-      </View>
-
-      <View style={styles.cardFooter}>
-        <Text style={styles.amountText}>₹{item.amount}</Text>
-
-        <View style={styles.actionsRow}>
-          <SecondaryButton
-            label="View Details"
-            onPress={() => setSelectedConsultation(item)}
-            style={styles.actionBtn}
-            testID={`view-consultation-${item.id}`}
-          />
-          <PrimaryButton
-            label="Book Again"
-            onPress={() => handleBookAgain(item.lawyerId)}
-            style={styles.bookBtn}
-            testID={`book-again-${item.id}`}
-          />
-        </View>
-      </View>
-    </View>
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
   );
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const more = async () => {
+    if (!nextPage) return;
+    setLoadingMore(true);
+    try {
+      const page = await getMyConsultations(nextPage);
+      setRows((prev) => {
+        const seen = new Set(prev?.map((c) => c.id));
+        return [...(prev ?? []), ...page.consultations.filter((c) => !seen.has(c.id))];
+      });
+      setNextPage(page.hasMore ? nextPage + 1 : null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setLoadingMore(false);
+  };
+
+  const header = <AppHeader title="My Consultations" showBack onBackPress={goBack} showProfile={false} />;
+
+  if (!rows) {
+    return (
+      <SafeScreenWrapper edges={['top', 'left', 'right']}>
+        {header}
+        {error ? <ErrorState description={error} onRetry={() => void load()} /> : <LoadingIndicator />}
+      </SafeScreenWrapper>
+    );
+  }
+
+  const shown = filter === 'All' ? rows : rows.filter((c) => kindOf(c.status) === filter);
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="My Consultations" showBack onBackPress={goBack} />
-
-      <View style={styles.filterBar}>
-        {(['All', 'Upcoming', 'Completed', 'Cancelled'] as const).map((tab) => (
-          <Chip
-            key={tab}
-            label={tab}
-            selected={filterTab === tab}
-            onPress={() => setFilterTab(tab)}
-          />
+      {header}
+      <View style={styles.filters}>
+        {(['All', 'Open', 'Completed', 'Cancelled'] as const).map((f) => (
+          <Chip key={f} label={f} selected={filter === f} onPress={() => setFilter(f)} />
         ))}
       </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <FlatList
-        data={filteredConsultations}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        data={shown}
+        extraData={[names, ratingId]}
+        keyExtractor={(c) => c.id}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         ListEmptyComponent={
-          // An empty list and a list that has not loaded look identical. Saying
-          // "no consultations" before the fetch answers tells a client with a
-          // full history that they have none.
-          loading ? (
-            <View style={styles.loading}>
-              <ActivityIndicator color={Colors.primary} />
-            </View>
-          ) : (
-            <EmptyState
-              title="No Consultations Found"
-              description="You haven't scheduled or completed any advocate consultations under this filter."
-              icon="search"
-              actionLabel="Find an Advocate"
-              onActionPress={() => router.push('/(tabs)/talk-to-lawyer' as Href)}
-            />
-          )
+          <EmptyState
+            title="No consultations here"
+            description="Your chats and calls with advocates are listed here."
+            icon="chat"
+            actionLabel="Find an advocate"
+            onActionPress={() => router.push('/(tabs)/talk-to-lawyer' as Href)}
+          />
         }
-        showsVerticalScrollIndicator={false}
-      />
-
-      <Modal
-        visible={Boolean(selectedConsultation)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSelectedConsultation(null)}
-      >
-        {selectedConsultation && (
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <View>
-                  <Text style={styles.modalTitle}>Consultation Details</Text>
-                  <Text style={styles.modalSub}>ID: {selectedConsultation.id}</Text>
-                </View>
-                <Pressable onPress={() => setSelectedConsultation(null)} style={styles.closeBtn}>
-                  <Icon name="close" size={24} color={Colors.textSecondary} />
-                </Pressable>
+        ListFooterComponent={
+          nextPage ? (
+            <SecondaryButton label="Load more" onPress={() => void more()} loading={loadingMore} disabled={loadingMore} />
+          ) : null
+        }
+        renderItem={({ item }) => {
+          const kind = kindOf(item.status);
+          const name = names[item.lawyer_id];
+          const facts = [
+            MODE_NAME[item.type],
+            new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+            duration(item),
+            // The server's figure. Working it out here could disagree with the wallet.
+            item.credits_charged_paise == null
+              ? null
+              : `₹${(item.credits_charged_paise / 100).toLocaleString('en-IN')} charged`,
+          ].filter(Boolean);
+          return (
+            <View style={styles.card}>
+              <View style={styles.top}>
+                <Icon name={MODE_ICON[item.type]} size={22} color={LX.goldText} />
+                <Text style={styles.name}>{name ?? 'Advocate'}</Text>
+                <Badge label={kind} variant={TONE[kind]} />
               </View>
-
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
-                <View style={styles.detailBlock}>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Advocate Name</Text>
-                    <Text style={styles.infoVal}>{selectedConsultation.lawyerName}</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Specialization</Text>
-                    <Text style={styles.infoVal}>{selectedConsultation.lawyerTitle}</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Consultation Mode</Text>
-                    <Text style={styles.infoVal}>{selectedConsultation.mode} Call</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Scheduled Time</Text>
-                    <Text style={styles.infoVal}>{selectedConsultation.date}</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Duration</Text>
-                    <Text style={styles.infoVal}>{selectedConsultation.duration}</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKey}>Status</Text>
-                    <Badge
-                      label={selectedConsultation.status}
-                      variant={getStatusBadgeVariant(selectedConsultation.status)}
-                    />
-                  </View>
-                </View>
-
-                {selectedConsultation.notes && (
-                  <View style={styles.detailBlock}>
-                    <Text style={styles.sectionLabel}>Client Notes</Text>
-                    <Text style={styles.notesText}>{selectedConsultation.notes}</Text>
-                  </View>
-                )}
-
-                <View style={styles.detailBlock}>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoKeyTotal}>Fee Paid</Text>
-                    <Text style={styles.infoValTotal}>₹{selectedConsultation.amount}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.modalActions}>
+              <Text style={styles.muted}>{facts.join(' · ')}</Text>
+              <View style={styles.actions}>
+                {kind === 'Open' ? (
                   <PrimaryButton
-                    label="Book Follow-up Session"
-                    onPress={() => {
-                      const lId = selectedConsultation.lawyerId;
-                      setSelectedConsultation(null);
-                      handleBookAgain(lId);
-                    }}
-                    testID="consultation-book-followup"
+                    label="Open"
+                    onPress={() => router.push({ pathname: '/consultation/[id]', params: { id: item.id } })}
                   />
+                ) : (
                   <SecondaryButton
-                    label="Need Assistance?"
-                    onPress={() => {
-                      setSelectedConsultation(null);
-                      router.push('/profile/support' as Href);
-                    }}
-                    testID="consultation-support-button"
+                    label="Consult again"
+                    onPress={() => router.push(`/lawyer/${item.lawyer_id}` as Href)}
                   />
-                </View>
-              </ScrollView>
+                )}
+                {kind === 'Completed' && item.started_at && ratingId !== item.id ? (
+                  <PrimaryButton label="Rate" variant="text" onPress={() => setRatingId(item.id)} />
+                ) : null}
+              </View>
+              {ratingId === item.id ? <RateLawyerCard lawyerId={item.lawyer_id} lawyerName={name} /> : null}
             </View>
-          </View>
-        )}
-      </Modal>
+          );
+        }}
+      />
     </SafeScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: Spacing.xxl * 2, alignItems: 'center' },
-  filterBar: {
-    flexDirection: 'row',
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.xs,
-  },
-  listContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: Spacing.xxl + 20,
-  },
-  card: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.md,
-    ...Shadows.card,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  lawyerName: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  lawyerTitle: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.primary,
-    fontWeight: FontWeight.medium,
-  },
-  dateText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  amountText: {
-    ...Typography.price,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  actionBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: Spacing.sm,
-  },
-  bookBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: Spacing.sm,
-  },
-  separator: {
-    height: Spacing.md,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: Colors.surfaceAlt,
-    borderTopLeftRadius: Radii.card,
-    borderTopRightRadius: Radii.card,
-    maxHeight: '80%',
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  modalTitle: {
-    ...Typography.h2,
-    fontSize: 20,
-    color: Colors.ink,
-  },
-  modalSub: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  modalScroll: {
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  detailBlock: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-    textTransform: 'uppercase',
-  },
-  notesText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  infoKey: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-  },
-  infoVal: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  infoKeyTotal: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  infoValTotal: {
-    ...Typography.price,
-    fontSize: 18,
-    color: Colors.primary,
-  },
-  modalActions: {
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
+  list: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 12 },
+  card: { backgroundColor: LX.surface, borderRadius: LXShape.md, padding: 16, gap: 10 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { ...LXType.titleSmall, color: LX.ink, flex: 1 },
+  muted: { ...LXType.bodySmall, color: LX.inkMuted },
+  actions: { flexDirection: 'row', gap: 8 },
+  error: { ...LXType.bodySmall, color: LX.danger, paddingHorizontal: 20, paddingBottom: 8 },
 });

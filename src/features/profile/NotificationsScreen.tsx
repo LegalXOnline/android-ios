@@ -1,292 +1,153 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader,
-  Badge,
+import { inboxRouteFor } from '@providers/notificationRoute';
+import {
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type AppNotification,
+} from '@services/profile.service';
+import {
+  AppHeader,
   Chip,
   EmptyState,
+  ErrorState,
+  Icon,
+  LoadingIndicator,
+  PrimaryButton,
   SafeScreenWrapper,
-  SecondaryButton,
-  type BadgeVariant, Icon } from '@shared/components';
-import { Colors, LX, FontSize, FontWeight, Layout, Radii, Shadows, Spacing } from '@theme';
-import { getNotifications } from '@services/profile.service';
+  type IconName,
+} from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { LX, LXShape, LXType } from '@theme';
 
-import {
-  type NotificationCategory,
-  type NotificationPayload,
-} from './profile.placeholder';
+const ICONS: Record<string, IconName> = { consultation: 'phone', payment: 'wallet', document: 'document' };
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function NotificationsScreen() {
-  const goBack = useGoBack();
-  const [notifications, setNotifications] =
-    useState<NotificationPayload[]>([]);
-
-  // The same rows the website's bell shows, scoped to this account by the
-  // endpoint rather than by anything sent from here.
-  useEffect(() => {
-    let cancelled = false;
-    getNotifications()
-      .then((rows) => {
-        if (cancelled) return;
-        setNotifications(
-          rows.map((n) => ({
-            id: n.id,
-            category: (n.type === 'consultation'
-              ? 'Consultation'
-              : n.type === 'payment'
-                ? 'Payment'
-                : n.type === 'document'
-                  ? 'Order Update'
-                  : 'System') as NotificationCategory,
-            title: n.title,
-            message: n.message,
-            time: new Date(n.created_at).toLocaleString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            isRead: n.is_read,
-          })),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const [filterTab, setFilterTab] = useState<'All' | 'Unread' | 'Read'>('All');
+  const goBack = useGoBack('/profile');
+  const router = useRouter();
+  const [rows, setRows] = useState<AppNotification[] | null>(null);
+  const [error, setError] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const onRefresh = () => {
+  const load = useCallback(
+    () =>
+      getNotifications().then(
+        (next) => {
+          setRows(next);
+          setError('');
+        },
+        (e: Error) => setError(e.message),
+      ),
+    [],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const refresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+    await load();
+    setRefreshing(false);
   };
 
-  const filteredNotifications = notifications.filter((item) => {
-    if (filterTab === 'Unread') return !item.isRead;
-    if (filterTab === 'Read') return item.isRead;
-    return true;
-  });
+  const open = (row: AppNotification) => {
+    if (!row.is_read) {
+      setRows((prev) => prev && prev.map((r) => (r.id === row.id ? { ...r, is_read: true } : r)));
+      // Not worth an error over the screen being opened: it shows as unread next time.
+      markNotificationRead(row.id).catch(() => undefined);
+    }
+    const route = inboxRouteFor(row);
+    if (route) router.push(route as Href);
+  };
 
-  const getCategoryBadgeVariant = (cat: NotificationCategory): BadgeVariant => {
-    switch (cat) {
-      case 'Consultation':
-      case 'Document Ready':
-        return 'success';
-      case 'Payment':
-      case 'LX Coins':
-        return 'default';
-      case 'Order Update':
-        return 'warning';
-      default:
-        return 'default';
+  const readAll = async () => {
+    try {
+      await markAllNotificationsRead();
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
-  const handleMarkAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: !n.isRead } : n))
+  const header = <AppHeader title="Notifications" showBack onBackPress={goBack} showProfile={false} />;
+
+  if (!rows) {
+    return (
+      <SafeScreenWrapper edges={['top', 'left', 'right']}>
+        {header}
+        {error ? <ErrorState description={error} onRetry={() => void load()} /> : <LoadingIndicator />}
+      </SafeScreenWrapper>
     );
-  };
+  }
 
-  const handleMarkAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
-
-  const handleDeleteNotification = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const renderItem = ({ item }: { item: NotificationPayload }) => (
-    <View style={[styles.card, !item.isRead && styles.cardUnread]}>
-      <View style={styles.cardHeader}>
-        <View style={styles.titleRow}>
-          {!item.isRead && <View style={styles.unreadDot} />}
-          <Text style={styles.cardTitle}>{item.title}</Text>
-        </View>
-
-        <Badge
-          label={item.category}
-          variant={getCategoryBadgeVariant(item.category)}
-        />
-      </View>
-
-      <Text style={styles.cardMessage}>{item.message}</Text>
-
-      <View style={styles.cardFooter}>
-        <Text style={styles.timeText}>{item.time}</Text>
-
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => handleMarkAsRead(item.id)}
-            style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.actionText}>
-              {item.isRead ? 'Mark Unread' : 'Mark Read'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleDeleteNotification(item.id)}
-            style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
-          >
-            <Icon name="trash" size={16} color={Colors.danger} />
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  );
+  const shown = unreadOnly ? rows.filter((r) => !r.is_read) : rows;
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Notification Centre" showBack onBackPress={goBack} />
-
-      <View style={styles.headerBar}>
-        <View style={styles.tabsRow}>
-          {(['All', 'Unread', 'Read'] as const).map((tab) => (
-            <Chip
-              key={tab}
-              label={tab}
-              selected={filterTab === tab}
-              onPress={() => setFilterTab(tab)}
-            />
-          ))}
-        </View>
-
-        {notifications.some((n) => !n.isRead) && (
-          <SecondaryButton
-            label="Mark All Read"
-            onPress={handleMarkAllRead}
-            style={styles.markAllBtn}
-            testID="mark-all-read-button"
-          />
-        )}
+      {header}
+      <View style={styles.bar}>
+        <Chip label="All" selected={!unreadOnly} onPress={() => setUnreadOnly(false)} />
+        <Chip label="Unread" selected={unreadOnly} onPress={() => setUnreadOnly(true)} />
+        <View style={styles.grow} />
+        {rows.some((r) => !r.is_read) ? (
+          <PrimaryButton label="Mark all read" variant="text" onPress={() => void readAll()} />
+        ) : null}
       </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <FlatList
-        data={filteredNotifications}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.primary}
-            colors={[Colors.primary]}
-          />
-        }
+        data={shown}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={styles.list}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         ListEmptyComponent={
           <EmptyState
-            title="No Notifications"
-            description="You're all caught up! Updates regarding consultations and documents will appear here."
-            icon="search"
-            actionLabel="Return to Profile"
-            onActionPress={goBack}
+            title={unreadOnly ? 'Nothing unread' : 'No notifications yet'}
+            description="Updates about your orders, consultations and payments appear here."
+            icon="bell"
           />
         }
-        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => open(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.is_read ? '' : 'Unread. '}${item.title}. ${item.message}. ${when(item.created_at)}`}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Icon name={ICONS[item.type] ?? 'bell'} size={20} color={LX.inkMuted} />
+            <View style={styles.grow}>
+              <Text style={[styles.title, !item.is_read && styles.unread]}>{item.title}</Text>
+              <Text style={styles.message}>{item.message}</Text>
+              <Text style={styles.time}>{when(item.created_at)}</Text>
+            </View>
+            {item.is_read ? null : <Text style={styles.newTag}>New</Text>}
+          </Pressable>
+        )}
       />
     </SafeScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.sm,
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  markAllBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: Spacing.xs,
-  },
-  listContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: Spacing.xxl + 20,
-  },
-  card: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    padding: Spacing.md,
-    gap: Spacing.xs,
-    ...Shadows.card,
-  },
-  cardUnread: {
-    borderColor: Colors.primary,
-    backgroundColor: LX.surfaceSunken,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.primary,
-  },
-  cardTitle: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  cardMessage: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.xs,
-    marginTop: 2,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  timeText: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  actionBtn: {
-    paddingVertical: 2,
-  },
-  actionText: {
-    fontSize: 11,
-    fontWeight: FontWeight.semibold,
-    color: Colors.primary,
-  },
-  deleteBtn: {
-    padding: 2,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  separator: {
-    height: Spacing.md,
-  },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, minHeight: 56 },
+  grow: { flex: 1 },
+  list: { paddingHorizontal: 20, paddingBottom: 32, gap: 8 },
+  row: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: LXShape.md, backgroundColor: LX.surface },
+  pressed: { opacity: 0.7 },
+  title: { ...LXType.bodyMedium, color: LX.ink },
+  unread: { ...LXType.titleSmall, color: LX.ink },
+  message: { ...LXType.bodySmall, color: LX.inkMuted, marginTop: 2 },
+  time: { ...LXType.bodySmall, fontSize: 12, color: LX.inkMuted, marginTop: 6 },
+  newTag: { ...LXType.label, fontSize: 12, color: LX.goldText },
+  error: { ...LXType.bodySmall, color: LX.danger, paddingHorizontal: 20, paddingBottom: 8 },
 });

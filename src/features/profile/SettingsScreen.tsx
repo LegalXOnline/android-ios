@@ -1,182 +1,84 @@
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AppHeader,
-  Chip,
-  Divider,
-  SafeScreenWrapper, Icon } from '@shared/components';
-import { Colors, FontSize, FontWeight, Layout, Radii, Shadows, Spacing, Typography } from '@theme';
+import { AppHeader, Icon, SafeScreenWrapper } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
+import { LX, LXShape, LXType } from '@theme';
+
+/** The website's own pages, so the app can never show an older policy than the one in force. */
+const SITE = 'https://www.legalxonline.com';
+const PAGES = [
+  { title: 'Privacy Policy', path: '/privacy' },
+  { title: 'Terms of Service', path: '/terms' },
+  { title: 'Refund & Cancellation', path: '/refund-policy' },
+  { title: 'Grievance Officer', path: '/grievance-officer' },
+  { title: 'About LegalX', path: '/about' },
+];
 
 export function SettingsScreen() {
-  const goBack = useGoBack();
-  const [selectedTheme, setSelectedTheme] = useState<'Light' | 'Dark' | 'System'>('Light');
-  const [selectedLanguage, setSelectedLanguage] = useState<'English' | 'Hindi' | 'Telugu'>('English');
-  const [activeNotice, setActiveNotice] = useState('');
+  const goBack = useGoBack('/profile');
+  const [error, setError] = useState('');
 
-  const handleLegalLink = (title: string) => {
-    setActiveNotice(`${title} page (UI placeholder)`);
-    setTimeout(() => setActiveNotice(''), 2500);
+  const run = (opening: Promise<unknown>) => {
+    setError('');
+    opening.catch(() => setError('Could not open that. Please try again.'));
   };
 
   return (
     <SafeScreenWrapper edges={['top', 'left', 'right']}>
-      <AppHeader title="Settings" showBack onBackPress={goBack} />
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {activeNotice ? (
-          <View style={styles.toast}>
-            <Text style={styles.toastText}>{activeNotice}</Text>
-          </View>
+      <AppHeader title="Settings" showBack onBackPress={goBack} showProfile={false} />
+      <ScrollView contentContainerStyle={styles.content}>
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
         ) : null}
 
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>App Appearance (Theme)</Text>
-          <View style={styles.chipRow}>
-            {(['Light', 'Dark', 'System'] as const).map((t) => (
-              <Chip
-                key={t}
-                label={t}
-                selected={selectedTheme === t}
-                onPress={() => setSelectedTheme(t)}
-              />
-            ))}
-          </View>
+        {Platform.OS !== 'web' ? (
+          <>
+            <Text style={styles.section}>Notifications</Text>
+            <View style={styles.card}>
+              <LinkRow title="Calls, messages and updates" onPress={() => run(Linking.openSettings())} />
+            </View>
+          </>
+        ) : null}
+
+        <Text style={styles.section}>Legal</Text>
+        <View style={styles.card}>
+          {PAGES.map((p) => (
+            <LinkRow key={p.path} title={p.title} onPress={() => run(WebBrowser.openBrowserAsync(SITE + p.path))} />
+          ))}
         </View>
 
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>Preferred Language</Text>
-          <View style={styles.chipRow}>
-            {(['English', 'Hindi', 'Telugu'] as const).map((l) => (
-              <Chip
-                key={l}
-                label={l}
-                selected={selectedLanguage === l}
-                onPress={() => setSelectedLanguage(l)}
-              />
-            ))}
-          </View>
-        </View>
-
-        <Divider />
-
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>Legal & Privacy</Text>
-
-          <View style={styles.cardList}>
-            <Pressable
-              onPress={() => handleLegalLink('Privacy Policy')}
-              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-            >
-              <Text style={styles.linkTitle}>Privacy Policy</Text>
-              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
-            </Pressable>
-
-            <Divider style={styles.rowDivider} />
-
-            <Pressable
-              onPress={() => handleLegalLink('Terms of Service')}
-              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-            >
-              <Text style={styles.linkTitle}>Terms of Service</Text>
-              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
-            </Pressable>
-
-            <Divider style={styles.rowDivider} />
-
-            <Pressable
-              onPress={() => handleLegalLink('About LegalX')}
-              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-            >
-              <Text style={styles.linkTitle}>About LegalX Platform</Text>
-              <Icon name="chevronRight" size={18} color={Colors.textSecondary} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.versionBlock}>
-          <Text style={styles.versionTitle}>LegalX Mobile Edition</Text>
-          <Text style={styles.versionSub}>Version 1.0.0 (Build 2026.08)</Text>
-        </View>
+        <Text style={styles.version}>LegalX {Constants.expoConfig?.version ?? ''}</Text>
       </ScrollView>
     </SafeScreenWrapper>
   );
 }
 
+function LinkRow({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Icon name="externalLink" size={18} color={LX.inkMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Layout.screenPaddingHWide,
-    paddingVertical: Spacing.md,
-    paddingBottom: Spacing.xxl + 20,
-    gap: Spacing.xl,
-  },
-  toast: {
-    backgroundColor: Colors.ink,
-    padding: Spacing.sm,
-    borderRadius: Radii.button,
-    alignItems: 'center',
-  },
-  toastText: {
-    fontSize: FontSize.bodySmall,
-    color: Colors.surfaceAlt,
-    fontWeight: FontWeight.medium,
-  },
-  sectionBlock: {
-    gap: Spacing.sm,
-  },
-  sectionTitle: {
-    ...Typography.h2,
-    fontSize: 18,
-    color: Colors.ink,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  cardList: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.card,
-    overflow: 'hidden',
-    ...Shadows.card,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.md,
-  },
-  linkTitle: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.medium,
-    color: Colors.ink,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  rowDivider: {
-    marginVertical: 0,
-  },
-  versionBlock: {
-    alignItems: 'center',
-    gap: 2,
-    marginTop: Spacing.md,
-  },
-  versionTitle: {
-    fontSize: FontSize.bodySmall,
-    fontWeight: FontWeight.semibold,
-    color: Colors.ink,
-  },
-  versionSub: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
+  content: { padding: 20, gap: 12, paddingBottom: 40 },
+  section: { ...LXType.sectionTitle, color: LX.ink, marginTop: 8 },
+  card: { backgroundColor: LX.surface, borderRadius: LXShape.md, paddingVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16 },
+  pressed: { opacity: 0.7 },
+  rowTitle: { ...LXType.bodyMedium, color: LX.ink, flex: 1 },
+  version: { ...LXType.bodySmall, color: LX.inkMuted, textAlign: 'center', marginTop: 16 },
+  error: { ...LXType.bodyMedium, color: LX.danger },
 });

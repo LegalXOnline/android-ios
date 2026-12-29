@@ -30,6 +30,7 @@ import {
   PrimaryButton,
   SafeScreenWrapper,
   SecondaryButton,
+  StarRating,
 } from '@shared/components';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
@@ -334,13 +335,13 @@ export function OrderDetailScreen() {
         {order.rating != null ? (
           <View style={styles.card}>
             <Text style={styles.section}>Your rating</Text>
-            <Stars value={order.rating} />
+            <StarRating value={order.rating} />
             {order.ratingComment ? <Text style={styles.body}>{order.ratingComment}</Text> : null}
           </View>
         ) : canRate ? (
           <View style={styles.card}>
             <Text style={styles.section}>Rate your lawyer</Text>
-            <Stars value={ratingValue} onChange={setRatingValue} />
+            <StarRating value={ratingValue} onChange={setRatingValue} />
             <AppTextInput
               label="A few words (optional)"
               optional
@@ -432,25 +433,6 @@ function NotePanel({
   );
 }
 
-function Stars({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
-  return (
-    <View style={styles.stars}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable
-          key={n}
-          onPress={onChange ? () => onChange(n) : undefined}
-          disabled={!onChange}
-          accessibilityRole={onChange ? 'button' : 'image'}
-          accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
-          hitSlop={6}
-        >
-          <Icon name="star" size={30} color={n <= value ? LX.gold : LX.inkFaint} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -473,7 +455,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   revision: { gap: 6, borderTopWidth: 1, borderTopColor: LX.border, paddingTop: 10 },
   panel: { gap: 10, marginTop: 4 },
-  stars: { flexDirection: 'row', gap: 8 },
   reportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
   reportText: { ...LXType.bodySmall, color: LX.inkMuted, textDecorationLine: 'underline' },
   notice: { ...LXType.bodyMedium, color: LX.ink },
