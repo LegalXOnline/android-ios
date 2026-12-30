@@ -15,7 +15,6 @@ import {
   SkeletonBox,
   SpringPressable,
   TonalIcon,
-  tonalColors,
   type IconName,
   type TonalTone,
 } from '@shared/components';
@@ -245,16 +244,12 @@ export function HomeScreen() {
                 style={styles.railItem}
               >
                 <View>
-                  <CookieShape size={64} color={tonalColors(AVATAR_TONES[i % AVATAR_TONES.length]).bg}>
-                    <Text
-                      style={[
-                        styles.railInitials,
-                        { color: tonalColors(AVATAR_TONES[i % AVATAR_TONES.length]).fg },
-                      ]}
-                    >
-                      {lawyer.initials}
-                    </Text>
-                  </CookieShape>
+                  <Avatar
+                    uri={lawyer.photo_url}
+                    initials={lawyer.initials}
+                    size="rail"
+                    tone={AVATAR_TONES[i % AVATAR_TONES.length]}
+                  />
                   {lawyer.is_available_now && <View style={styles.onlineDot} />}
                 </View>
                 <Text style={styles.railName} numberOfLines={1}>
@@ -422,7 +417,6 @@ const styles = StyleSheet.create({
 
   rail: { gap: 16, paddingRight: 4 },
   railItem: { width: 72, alignItems: 'center', gap: 8 },
-  railInitials: { fontSize: 22, fontWeight: '500' },
   onlineDot: {
     position: 'absolute',
     right: 2,
