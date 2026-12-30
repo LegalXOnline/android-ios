@@ -4,9 +4,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  Avatar,
   Badge,
   ConnectedGroup,
-  CookieShape,
   ErrorState,
   FaqAccordion,
   Icon,
@@ -30,7 +30,7 @@ import { initiateConsultation, type ConsultationType } from '@services/consultat
  * The fee is the advocate's own per-minute rate, straight from the API. It
  * used to multiply by fifteen and fall back to invented numbers, which printed
  * a price the client was never charged: the server holds credit up front and
- * then bills ceil(minutes) × rate for the time actually used.
+ * then bills by the second, one minute at least, for the time actually used.
  */
 const MODES: ConnectedOption<ConsultationType>[] = [
   { value: 'chat', label: 'Chat', icon: 'chat' },
@@ -239,9 +239,7 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
           </View>
 
           <View style={styles.identity}>
-            <CookieShape size={104} color={LX.goldSoft}>
-              <Text style={styles.initials}>{initials}</Text>
-            </CookieShape>
+            <Avatar uri={lawyer.photo_url} initials={initials} size="hero" />
 
             <View style={styles.names}>
               <Text style={styles.name}>{lawyer.name}</Text>
@@ -453,7 +451,6 @@ const styles = StyleSheet.create({
   },
 
   identity: { alignItems: 'center', gap: 12, paddingHorizontal: 20 },
-  initials: { fontSize: 35, fontWeight: '500', color: LX.onGoldSoft },
   names: { alignItems: 'center', gap: 2 },
   name: { ...LXType.headlineSmall, color: LX.ink, textAlign: 'center' },
   title: { ...LXType.bodyMedium, color: LX.inkMuted },

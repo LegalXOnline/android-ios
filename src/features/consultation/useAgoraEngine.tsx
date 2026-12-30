@@ -121,14 +121,17 @@ function connectionFailure(reason: number): string | null {
       return 'This call was rejected because the credentials were not accepted.';
     case 8:
       return 'This call\'s access token is not valid. Please rejoin.';
-    case 9:
-      return 'This call\'s access token has expired. Please rejoin.';
     case 10:
       return 'This account is not allowed to join this call.';
     default:
       return null;
   }
 }
+
+/** onConnectionStateChanged's reason for a token that ran out. */
+const TOKEN_EXPIRED = 9;
+/** onError's code for the same thing. */
+const ERR_TOKEN_EXPIRED = 109;
 
 interface EngineState {
   ready: boolean;
@@ -137,6 +140,10 @@ interface EngineState {
   joined: boolean;
   remoteUid: number | null;
   remoteLeft: boolean;
+  /** The token ran out, so this phone is out of the channel until the next one. */
+  dropped: boolean;
+  /** Forgets that the other side left, when they are expected straight back. */
+  expectRemote: () => void;
   error: string | null;
   muted: boolean;
   cameraOff: boolean;
@@ -158,9 +165,17 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
   const [joined, setJoined] = useState(false);
   const [remoteUid, setRemoteUid] = useState<number | null>(null);
   const [remoteLeft, setRemoteLeft] = useState(false);
+  const [dropped, setDropped] = useState(false);
+  const droppedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const mutedRef = useRef(false);
+  const cameraOffRef = useRef(false);
+  useEffect(() => {
+    mutedRef.current = muted;
+    cameraOffRef.current = cameraOff;
+  }, [muted, cameraOff]);
 
   // hangUp() leaves before navigating away, and the unmount that follows must
   // not run the same teardown a second time against an engine another room may
@@ -176,6 +191,16 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
     let cancelled = false;
 
     releasedRef.current = false;
+    droppedRef.current = false;
+
+    // Whoever leaves while this phone is out is never announced, so nobody is
+    // counted as present until they are announced again.
+    const outOfChannel = () => {
+      if (cancelled || droppedRef.current) return;
+      droppedRef.current = true;
+      setDropped(true);
+      setRemoteUid(null);
+    };
 
     // A previous room that unmounted without unwinding still holds the shared
     // engine. Claiming it here is what lets a second call connect at all.
@@ -224,6 +249,11 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
             if (!cancelled) {
               setJoined(true);
               setReady(true);
+              setDropped(false);
+              setError(null);
+              // Joining again must not turn a muted microphone or camera back on.
+              rtc.muteLocalAudioStream(mutedRef.current);
+              if (video) rtc.muteLocalVideoStream(cameraOffRef.current);
             }
           },
           onUserJoined: (_conn: unknown, uid: number) => {
@@ -237,13 +267,16 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
             setRemoteUid((current) => (current === uid ? null : current));
             setRemoteLeft(true);
           },
+          onRequestToken: outOfChannel,
           onError: (code: number, msg: string) => {
-            if (!cancelled) setError(msg || `Call error ${code}`);
+            if (!cancelled && code !== ERR_TOKEN_EXPIRED) setError(msg || `Call error ${code}`);
           },
           // The state machine is where a refused join actually reports itself:
           // a bad token fails here, not on the joinChannel call.
           onConnectionStateChanged: (_conn: unknown, state: number, reason: number) => {
             if (cancelled) return;
+            // Not a failure: the paid time ran out, and a top-up brings it back.
+            if (reason === TOKEN_EXPIRED) return outOfChannel();
             const failure = connectionFailure(reason);
             if (failure) setError(failure);
             // 5 = Failed. Anything else is still negotiating.
@@ -343,14 +376,30 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
    * The server now mints a token no longer than the balance can afford, so a
    * call that is still going has to keep fetching a fresh one — this is what
    * applies it once the caller has one, rather than rejoining and dropping
-   * both media tracks over it.
+   * both media tracks over it. Once a token has run out Agora has already put
+   * this phone out of the channel, and only joining again brings it back.
    */
   const renewToken = useCallback(
     (token: string) => {
-      engine?.renewToken(token);
+      if (!engine || releasedRef.current) return;
+      if (!droppedRef.current) {
+        engine.renewToken(token);
+        return;
+      }
+      droppedRef.current = false;
+      engine.leaveChannel();
+      engine.joinChannel(token, session.channelName, session.uid, {
+        clientRoleType: agora.ClientRoleType.ClientRoleBroadcaster,
+        publishMicrophoneTrack: true,
+        publishCameraTrack: video,
+        autoSubscribeAudio: true,
+        autoSubscribeVideo: video,
+      });
     },
-    [engine],
+    [agora, engine, session.channelName, session.uid, video],
   );
+
+  const expectRemote = useCallback(() => setRemoteLeft(false), []);
 
   const leave = useCallback(async () => {
     if (releasedRef.current) return;
@@ -383,6 +432,8 @@ export function useAgoraEngine(session: AgoraSession): EngineState {
     joined,
     remoteUid,
     remoteLeft,
+    dropped,
+    expectRemote,
     error,
     muted,
     cameraOff,

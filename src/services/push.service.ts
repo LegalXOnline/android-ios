@@ -60,9 +60,10 @@ async function ensureAndroidChannels() {
  * Registers this install for push, if the user allows it.
  *
  * Returns the token so sign-out can unregister exactly this device rather than
- * every device the account owns.
+ * every device the account owns. `ask` false registers only where push is
+ * already allowed, for the retries that must not raise the prompt again.
  */
-export async function registerForPush(): Promise<string | null> {
+export async function registerForPush(ask = true): Promise<string | null> {
   // A simulator has no push service to register with, so asking would only
   // produce a confusing failure.
   if (!Device.isDevice) return null;
@@ -73,7 +74,7 @@ export async function registerForPush(): Promise<string | null> {
     const existing = await Notifications.getPermissionsAsync();
     let granted = existing.granted;
 
-    if (!granted && existing.canAskAgain) {
+    if (!granted && ask && existing.canAskAgain) {
       const asked = await Notifications.requestPermissionsAsync();
       granted = asked.granted;
     }
