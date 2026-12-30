@@ -2,6 +2,7 @@
 // ESLint flat config — Expo SDK 57 / ESLint 9
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
+const tsPlugin = require('@typescript-eslint/eslint-plugin');
 
 module.exports = defineConfig([
   // Global ignores — must be a standalone entry in ESLint 9 flat config
@@ -19,6 +20,9 @@ module.exports = defineConfig([
   },
   expoConfig,
   {
+    // The expo preset registers this plugin for TypeScript files only, and the
+    // rules below apply to every file, so without it ESLint refuses to start.
+    plugins: { '@typescript-eslint': tsPlugin },
     rules: {
       // No implicit any — matches 24_AI_BUILD_GUIDE.md §14
       '@typescript-eslint/no-explicit-any': 'warn',
