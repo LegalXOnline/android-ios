@@ -29,27 +29,29 @@ import { entering } from '@/theme/motion';
 import { getLawyers, toListRow, type LawyerListRow } from '@services/lawyers.service';
 import { getSavedLawyers, saveLawyer, unsaveLawyer } from '@services/account.service';
 
-type LawyerSort = 'rating' | 'experience' | 'price_low' | 'price_high';
+import { onlineFirst } from './onlineFirst';
+
+type LawyerSort = 'online' | 'experience' | 'price_low' | 'price_high';
 type LawyerCategory = string;
 
 /** Cycled over the list so two cards in view never share an avatar tint. */
 const AVATAR_TONES: TonalTone[] = ['gold', 'green', 'blue', 'amber'];
 
 const SORT_LABELS: Record<LawyerSort, string> = {
-  rating: 'Online first',
+  online: 'Online first',
   experience: 'Most experienced',
   price_low: 'Lowest fee',
   price_high: 'Highest fee',
 };
 
 /** Tapping the sort control walks this order rather than opening a sheet. */
-const SORT_CYCLE: LawyerSort[] = ['rating', 'experience', 'price_low'];
+const SORT_CYCLE: LawyerSort[] = ['online', 'experience', 'price_low'];
 
 export function LawyerListingScreen({ topic }: { topic?: string } = {}) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<LawyerCategory>('All');
-  const [sortOption, setSortOption] = useState<LawyerSort>('rating');
+  const [sortOption, setSortOption] = useState<LawyerSort>('online');
   const [isOnlineOnly, setIsOnlineOnly] = useState(false);
   const [favouriteIds, setFavouriteIds] = useState<Set<string>>(new Set());
   const [lawyers, setLawyers] = useState<LawyerListRow[]>([]);
@@ -128,13 +130,8 @@ export function LawyerListingScreen({ topic }: { topic?: string } = {}) {
       return true;
     });
 
-    if (sortOption === 'rating') {
-      // "Online first" is what the control says, so availability leads and
-      // rating only breaks the tie.
-      list = [...list].sort(
-        (a, b) =>
-          Number(b.is_available_now) - Number(a.is_available_now) || b.rating_avg - a.rating_avg,
-      );
+    if (sortOption === 'online') {
+      list = onlineFirst(list);
     } else if (sortOption === 'experience') {
       list = [...list].sort((a, b) => b.experience_years - a.experience_years);
     } else if (sortOption === 'price_low') {
@@ -327,7 +324,7 @@ export function LawyerListingScreen({ topic }: { topic?: string } = {}) {
                 setSearchQuery('');
                 setSelectedCategory('All');
                 setIsOnlineOnly(false);
-                setSortOption('rating');
+                setSortOption('online');
               }}
             />
           }

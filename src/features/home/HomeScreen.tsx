@@ -22,6 +22,7 @@ import {
 import { LX, LXShape, LXType } from '@theme';
 import { entering } from '@/theme/motion';
 
+import { onlineFirst } from '@features/lawyer/onlineFirst';
 import { OrderProgress } from '@features/orders/OrderProgress';
 import { orderStep, statusText, tagText, titleFromSlug } from '@features/orders/orderText';
 import { getDocumentOrders, type DocumentOrder } from '@services/documentOrders.service';
@@ -107,9 +108,7 @@ export function HomeScreen() {
 
   // Online advocates lead the rail; nobody online is a real state, not an
   // empty one, so the whole directory still shows.
-  const rail =
-    lawyers &&
-    [...lawyers].sort((a, b) => Number(b.is_available_now) - Number(a.is_available_now)).slice(0, 10);
+  const rail = lawyers && onlineFirst(lawyers).slice(0, 10);
   const orderState = openOrder && statusText(openOrder.status, openOrder.openOffer != null);
 
   return (
