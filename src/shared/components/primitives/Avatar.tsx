@@ -13,13 +13,15 @@ import { LX } from '@theme';
 import { CookieShape } from './CookieShape';
 import { tonalColors, type TonalTone } from './TonalIcon';
 
-type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
+type AvatarSize = 'sm' | 'md' | 'lg' | 'rail' | 'xl' | 'hero';
 
 const SIZE_MAP: Record<AvatarSize, number> = {
   sm: 32,
   md: 44,
   lg: 56,
+  rail: 64,
   xl: 96,
+  hero: 104,
 };
 
 /** Kept at the design's ratio — a third of the container, give or take. */
@@ -27,7 +29,9 @@ const FONT_MAP: Record<AvatarSize, number> = {
   sm: 12,
   md: 16,
   lg: 19,
+  rail: 22,
   xl: 33,
+  hero: 35,
 };
 
 interface AvatarProps {

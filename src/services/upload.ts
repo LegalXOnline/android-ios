@@ -40,7 +40,7 @@ export async function uploadMultipart<T>(
     body.append('file', file as unknown as Blob);
   }
 
-  const base = process.env.EXPO_PUBLIC_API_URL ?? 'https://legalx-backend-gl4b.onrender.com';
+  const base = process.env.EXPO_PUBLIC_API_URL ?? 'https://legalx-backend-ngj4.onrender.com';
 
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   attachmentUrl,
   endConsultation,
+  getChargedPaise,
   getMessages,
   sendMessage,
   uploadChatAttachment,
@@ -26,6 +27,14 @@ import { useKeyboardHeight } from '@shared/hooks/useKeyboardHeight';
 import { Icon } from '@shared/components';
 import { LX, LXShape, LXType, M3 } from '@theme';
 
+import {
+  attachmentConsultationId,
+  billedSeconds,
+  chargeRupees,
+  isConsultationOver,
+  needsTopUp,
+  topUpMessage,
+} from './consultationRules';
 import { RateLawyerCard } from './RateLawyerCard';
 
 /** How often the transcript is re-read. Matches the website's chat room. */
@@ -72,6 +81,13 @@ export function ChatRoomScreen({
   const [lowBalance, setLowBalance] = useState(false);
   const [exhausted, setExhausted] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
+  const [heldMinutes, setHeldMinutes] = useState<number | null>(null);
+  /** When the server closes the room for good, on this phone's clock. */
+  const [graceEndsAt, setGraceEndsAt] = useState<number | null>(null);
+  /** What the server adds to the time so far: nothing while welcome credit covers it. */
+  const [platformFeePaise, setPlatformFeePaise] = useState(0);
+  /** The server's own bill, once it has settled. */
+  const [chargedPaise, setChargedPaise] = useState<number | null>(null);
 
   const [draft, setDraft] = useState(
     // Written once, at mount. A consultation that began on a document page
@@ -85,12 +101,10 @@ export function ChatRoomScreen({
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  // Exhaustion is read directly rather than waited out: settlement writes
-  // ended_at on the server the same moment, but the next poll that would pick
-  // that up is up to POLL_MS away, and a composer that still looks open for
-  // that gap invites exactly the retry the server is already correctly
-  // refusing — this just makes the refusal visible immediately instead.
-  const ended = Boolean(endedAt) || status === 'completed' || status === 'cancelled' || exhausted;
+  // Out of paid time is not ended: the server holds the room open for two more
+  // minutes so a top-up can save it. As on the website, only the server closing
+  // it takes the composer and the top-up away.
+  const ended = isConsultationOver({ status, endedAt });
 
   // Polled rather than pushed: the transcript is the row, and a poll that
   // misses once recovers on the next tick. A dropped socket does not.
@@ -109,6 +123,13 @@ export function ChatRoomScreen({
         setLowBalance(state.lowBalance);
         setExhausted(state.exhausted);
         setSecondsRemaining(state.secondsRemaining);
+        setHeldMinutes(state.heldMinutes ?? null);
+        setPlatformFeePaise(state.platform_fee_paise ?? 0);
+        setGraceEndsAt(
+          state.exhausted && typeof state.graceSecondsRemaining === 'number'
+            ? Date.now() + state.graceSecondsRemaining * 1000
+            : null,
+        );
         setError(null);
       } catch (err) {
         if (!cancelled) setError((err as Error).message);
@@ -133,8 +154,28 @@ export function ChatRoomScreen({
     return () => clearInterval(tick);
   }, [startedAt, ended]);
 
-  const elapsed = clockFrom(startedAt, endedAt, now);
-  const cost = startedAt && feePerMinute ? Math.max(1, Math.ceil(elapsed / 60)) * feePerMinute : null;
+  // Closed by the other side or by the server: the bill is in the history.
+  useEffect(() => {
+    if (!ended || !startedAt || chargedPaise !== null) return;
+    let cancelled = false;
+    getChargedPaise(consultationId)
+      .then((paise) => {
+        if (!cancelled) setChargedPaise(paise);
+      })
+      // The figure below, worked out the same way, stays on screen.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [ended, startedAt, chargedPaise, consultationId]);
+
+  const elapsed = billedSeconds(clockFrom(startedAt, endedAt, now), heldMinutes);
+  const cost =
+    chargedPaise !== null
+      ? chargedPaise / 100
+      : startedAt && feePerMinute && elapsed > 0
+        ? chargeRupees(elapsed, feePerMinute) + platformFeePaise / 100
+        : null;
 
   const send = useCallback(async () => {
     const content = draft.trim();
@@ -193,9 +234,11 @@ export function ChatRoomScreen({
   }, [attaching, sending, ended, consultationId]);
 
   const openAttachment = useCallback(
-    async (path: string) => {
+    async (message: ChatMessage) => {
+      if (!message.attachment_url) return;
       try {
-        await Linking.openURL(await attachmentUrl(consultationId, path));
+        const owner = attachmentConsultationId(message, consultationId);
+        await Linking.openURL(await attachmentUrl(owner, message.attachment_url));
       } catch (err) {
         setError((err as Error).message);
       }
@@ -205,7 +248,8 @@ export function ChatRoomScreen({
 
   const finish = async () => {
     try {
-      await endConsultation(consultationId);
+      const bill = await endConsultation(consultationId);
+      setChargedPaise(bill.creditsChargedPaise ?? null);
       setEndedAt(new Date().toISOString());
       setStatus('completed');
     } catch (err) {
@@ -215,13 +259,15 @@ export function ChatRoomScreen({
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {lowBalance && !ended && (
+      {needsTopUp({ lowBalance, exhausted, over: ended }) && (
         <View style={styles.lowBalance}>
           <Icon name="plusCircle" size={20} color={M3.onWarningContainer} />
           <Text style={styles.lowBalanceText}>
-            {secondsRemaining !== null && secondsRemaining > 0
-              ? `About ${Math.ceil(secondsRemaining / 60)} min of credit left. Top up to keep going.`
-              : 'Your credit is about to run out. Top up to keep going.'}
+            {topUpMessage({
+              exhausted,
+              secondsRemaining,
+              graceSeconds: graceEndsAt === null ? null : (graceEndsAt - now) / 1000,
+            })}
           </Text>
           <Pressable
             onPress={() =>
@@ -293,9 +339,7 @@ export function ChatRoomScreen({
                     )}
                     {item.attachment_name && (
                       <Pressable
-                        onPress={() =>
-                          item.attachment_url && void openAttachment(item.attachment_url)
-                        }
+                        onPress={() => void openAttachment(item)}
                         accessibilityRole="button"
                         accessibilityLabel={`Open ${item.attachment_name}`}
                         style={styles.attachRow}

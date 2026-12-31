@@ -71,19 +71,23 @@ export interface AgoraSession {
    */
   secondsRemaining: number;
   lowBalance: boolean;
+  /** Whole minutes paid for so far. Nothing past them is billed. */
+  heldMinutes?: number | null;
   tokenTtlSeconds: number;
 }
 
 /**
  * Thrown by getAgoraSession when the held credit has run out.
  *
- * The server has already settled the consultation by the time this is
- * thrown — the call cannot be resumed with the same token budget, only
- * restarted after a top-up, which is why this is its own error rather than a
- * generic failure the caller might retry.
+ * Not the end by itself: the server keeps the consultation open for a grace of
+ * two minutes, in which a top-up still saves it. `closed` says that is over too
+ * and the consultation has been settled.
  */
 export class ConsultationExhaustedError extends Error {
-  constructor() {
+  constructor(
+    readonly closed: boolean,
+    readonly graceSeconds: number | null,
+  ) {
     super('This consultation has used all its paid time. Top up to continue.');
     this.name = 'ConsultationExhaustedError';
   }
@@ -94,7 +98,12 @@ export async function getAgoraSession(consultationId: string): Promise<AgoraSess
     return await api<AgoraSession>(`/api/consultations/${consultationId}/agora-token`);
   } catch (err) {
     if (err instanceof ApiError && err.code === 'BALANCE_EXHAUSTED') {
-      throw new ConsultationExhaustedError();
+      const grace = err.body?.graceSecondsRemaining;
+      // Only an explicit "not closed" is a promise that a top-up can save it.
+      throw new ConsultationExhaustedError(
+        err.body?.closed !== false,
+        typeof grace === 'number' ? grace : null,
+      );
     }
     throw err;
   }
@@ -119,8 +128,15 @@ export function reportMediaConnected(consultationId: string) {
  * its grace period rather than settled outright, so a reconnect or a top-up
  * already in flight can still save it. Omit it for an actual hang-up.
  */
+export interface EndResult {
+  /** What was taken from the wallet: the bill, not an estimate of it. */
+  creditsChargedPaise?: number | null;
+  /** Only the paid time ran out, and the client still has a moment to add more. */
+  stillOpen?: boolean;
+}
+
 export function endConsultation(consultationId: string, reason?: 'peer_left') {
-  return api<{ ok?: boolean }>(`/api/consultations/${consultationId}/end`, {
+  return api<EndResult>(`/api/consultations/${consultationId}/end`, {
     method: 'POST',
     body: reason ? { reason } : undefined,
   });
@@ -137,6 +153,8 @@ export interface ChatMessage {
   attachment_name: string | null;
   attachment_size: number | null;
   created_at: string;
+  /** Which consultation of the shared thread it was sent in. Not on a send's own answer. */
+  consultation_id?: string | null;
 }
 
 export interface ChatState {
@@ -156,6 +174,12 @@ export interface ChatState {
   secondsRemaining: number;
   lowBalance: boolean;
   exhausted: boolean;
+  /** Whole minutes paid for so far. Nothing past them is billed. */
+  heldMinutes?: number | null;
+  /** The platform fee so far. Absent from a server that charges none. */
+  platform_fee_paise?: number;
+  /** While exhausted: how long the room stays open for a top-up. */
+  graceSecondsRemaining?: number | null;
 }
 
 export function getMessages(consultationId: string): Promise<ChatState> {
@@ -195,6 +219,16 @@ export async function getMyConsultations(
     pagination: { limit: number; total: number };
   }>(`/api/consultations/my?page=${page}`);
   return { consultations, hasMore: page * pagination.limit < pagination.total };
+}
+
+/**
+ * What one finished consultation cost, in paise. Null while the server has not
+ * settled it. There is no route for a single consultation, so it is read from
+ * the history, where one that has just ended is on the first page.
+ */
+export async function getChargedPaise(consultationId: string): Promise<number | null> {
+  const { consultations } = await getMyConsultations();
+  return consultations.find((c) => c.id === consultationId)?.credits_charged_paise ?? null;
 }
 
 /**

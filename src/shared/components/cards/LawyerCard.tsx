@@ -12,11 +12,11 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import { LX, LXShape, LXType } from '@theme';
 
+import { Avatar } from '../primitives/Avatar';
 import { Badge } from '../primitives/Badge';
 import { ConnectedGroup, type ConnectedOption } from '../primitives/ConnectedGroup';
-import { CookieShape } from '../primitives/CookieShape';
 import { Icon } from '../primitives/Icon';
-import { tonalColors, type TonalTone } from '../primitives/TonalIcon';
+import { type TonalTone } from '../primitives/TonalIcon';
 
 export interface LawyerCardData {
   id: string;
@@ -74,7 +74,6 @@ export const LawyerCard = memo(function LawyerCard({
       .slice(0, 2)
       .toUpperCase() || 'LX';
 
-  const avatar = tonalColors(tone);
   const offline = !lawyer.is_available_now;
 
   // The cheapest way in is what the card advertises; the profile breaks the
@@ -89,9 +88,7 @@ export const LawyerCard = memo(function LawyerCard({
         accessibilityLabel={`${lawyer.name}, view profile`}
         style={styles.head}
       >
-        <CookieShape size={56} color={avatar.bg}>
-          <Text style={[styles.initials, { color: avatar.fg }]}>{initials}</Text>
-        </CookieShape>
+        <Avatar uri={lawyer.photo_url} initials={initials} size="lg" tone={tone} />
 
         <View style={styles.identity}>
           <Text style={styles.name} numberOfLines={1}>
@@ -150,7 +147,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingRight: 48 },
-  initials: { fontSize: 19, fontWeight: '500' },
   identity: { flex: 1, gap: 2, minWidth: 0 },
   name: { ...LXType.sectionTitle, color: LX.ink },
   areas: { ...LXType.bodySmall, color: LX.inkMuted },

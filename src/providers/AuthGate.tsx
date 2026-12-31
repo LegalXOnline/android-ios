@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { OfflineStartScreen } from '@features/auth/OfflineStartScreen';
 import { PortalNoticeScreen } from '@features/auth/PortalNoticeScreen';
 import { useAuth } from './AuthProvider';
 import { usePushRouting } from './usePushRouting';
@@ -16,7 +17,7 @@ import { usePushRouting } from './usePushRouting';
  * instead, which is what hides the first frame on device.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, unreachable } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -33,13 +34,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   usePushRouting(!loading && clientOnly);
 
   useEffect(() => {
-    if (loading || (user && !clientOnly)) return;
+    if (loading || unreachable || (user && !clientOnly)) return;
     const inAuth = segments[0] === '(auth)';
 
     if (!user && !inAuth) router.replace('/(auth)/onboarding');
     else if (user && inAuth) router.replace('/(tabs)');
-  }, [user, clientOnly, loading, segments, router]);
+  }, [user, clientOnly, loading, unreachable, segments, router]);
 
+  if (!user && unreachable) return <OfflineStartScreen />;
   if (user && !clientOnly) {
     return <PortalNoticeScreen role={user.role === 'admin' ? 'admin' : 'lawyer'} />;
   }

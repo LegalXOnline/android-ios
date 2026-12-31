@@ -1,8 +1,11 @@
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ApiError } from '@services/api';
 import {
+  ConsultationExhaustedError,
   getAgoraSession,
   type AgoraSession,
   type ConsultationType,
@@ -13,6 +16,7 @@ import { LX, LXShape, LXType } from '@theme';
 
 import { CallRoom } from './CallRoom';
 import { ChatRoomScreen } from './ChatRoomScreen';
+import { RENEW_LOW_MS } from './consultationRules';
 import { RateLawyerCard } from './RateLawyerCard';
 
 /**
@@ -42,24 +46,41 @@ export function ConsultationRoomScreen({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(consultationId));
   const [talked, setTalked] = useState(false);
+  /** Opened with no paid time left, while a top-up can still save it. */
+  const [waiting, setWaiting] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     if (!consultationId) return;
 
     let cancelled = false;
-    (async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    let saveable = false;
+    const open = async () => {
       try {
         const s = await getAgoraSession(consultationId);
-        if (!cancelled) setSession(s);
+        if (cancelled) return;
+        setSession(s);
+        setWaiting(false);
       } catch (err) {
-        if (!cancelled) setError((err as Error).message);
+        if (cancelled) return;
+        // One missed check while waiting is not the end of the wait.
+        const missed = err instanceof ApiError && (err.status === 0 || err.status >= 500);
+        saveable =
+          (err instanceof ConsultationExhaustedError && !err.closed) || (saveable && missed);
+        setWaiting(saveable);
+        setError((err as Error).message);
+        // Until it is topped up, or the server closes it.
+        if (saveable) timer = setTimeout(() => void open(), RENEW_LOW_MS);
       } finally {
         if (!cancelled) setLoading(false);
       }
-    })();
+    };
+    void open();
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [consultationId]);
 
@@ -72,7 +93,28 @@ export function ConsultationRoomScreen({
     );
   }
 
-  if (!consultationId || error || !session) {
+  if (waiting && !session) {
+    return (
+      <View style={[styles.centre, { paddingTop: insets.top }]}>
+        <Text style={styles.errorTitle}>Paid time used up</Text>
+        <Text style={styles.errorBody}>
+          Top up within 2 minutes of it running out and this consultation carries on.
+        </Text>
+        <PrimaryButton
+          label="Top up"
+          onPress={() =>
+            router.push({
+              pathname: '/billing/buy-coins',
+              params: { consultationId, extendToMinutes: '120' },
+            } as Href)
+          }
+        />
+        <PrimaryButton label="Go back" variant="text" onPress={goBack} />
+      </View>
+    );
+  }
+
+  if (!consultationId || !session) {
     return (
       <View style={[styles.centre, { paddingTop: insets.top }]}>
         <Text style={styles.errorTitle}>Could not join</Text>

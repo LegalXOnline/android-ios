@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
+import { withTimeout } from './http';
 import { forgetFailedRefresh } from './refreshCooldown';
 
 /**
@@ -43,7 +44,47 @@ export const supabase = createClient(url, anonKey, {
     // on a browser API that never resolves.
     detectSessionInUrl: false,
   },
+  // Every request waits on the token, so a stalled refresh would hang them all.
+  global: { fetch: withTimeout((input, init) => fetch(input, init)) },
 });
+
+/**
+ * Whether a session is stored on this phone. Throws when that cannot be told:
+ * an expired token whose refresh never reached the server leaves the session in
+ * storage, and must not be read as "signed out".
+ */
+export async function hasStoredSession(): Promise<boolean> {
+  forgetFailedRefresh(supabase.auth);
+  const { data, error } = await supabase.auth.getSession();
+  if (data.session) return true;
+  if (error?.name === 'AuthRetryableFetchError') throw error;
+  return false;
+}
+
+/**
+ * Ends the session on this phone even with no connection. Supabase gives up
+ * without clearing anything when the token has expired and cannot be refreshed,
+ * which would sign the client back in on the next launch.
+ */
+export async function endSession(): Promise<void> {
+  const { error } = await supabase.auth.signOut();
+  if (!error || typeof window === 'undefined') return;
+  const keys = await AsyncStorage.getAllKeys();
+  await AsyncStorage.multiRemove(keys.filter((k) => /^sb-.+-auth-token/.test(k)));
+}
+
+/**
+ * Forces a new access token, for when the backend rejects the current one. The
+ * server has just answered, so an earlier failed refresh says nothing now.
+ * Null means the session is over (Supabase then emits SIGNED_OUT itself); a
+ * network failure throws, so being offline is never mistaken for signed out.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  forgetFailedRefresh(supabase.auth);
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error?.name === 'AuthRetryableFetchError') throw error;
+  return data.session?.access_token ?? null;
+}
 
 /** Current access token, refreshed by the client if it has expired. */
 export async function getAccessToken(): Promise<string | null> {

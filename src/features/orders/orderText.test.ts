@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   canCancel,
   newRequestId,
+  orderCost,
   orderStep,
   rupees,
   statusText,
@@ -16,6 +17,16 @@ test('money is shown from paise without losing any', () => {
   assert.equal(rupees(20000), '₹200');
   assert.equal(rupees(20050), '₹200.50');
   assert.equal(rupees(null), '—');
+});
+
+test('an order costs its price and the platform fee, and says the fee stays', () => {
+  const c = orderCost(10_000, 700);
+  assert.equal(c.totalPaise, 10_700);
+  assert.equal(c.feeNote, 'Platform fee ₹7 is non-refundable, even if the order is cancelled');
+});
+
+test('a server that charges no fee gets no fee line', () => {
+  assert.deepEqual(orderCost(10_000, 0), { totalPaise: 10_000, feeNote: null });
 });
 
 test('an open offer reads differently from a fresh order', () => {
