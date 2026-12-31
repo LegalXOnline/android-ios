@@ -21,7 +21,6 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  Icon,
   LoadingIndicator,
   PrimaryButton,
   SafeScreenWrapper,
@@ -59,7 +58,6 @@ export function ChooseLawyerScreen() {
   const [loadError, setLoadError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [method, setMethod] = useState<PayMethod>('coins');
-  const [consent, setConsent] = useState(false);
   const [notes, setNotes] = useState('');
   const [balancePaise, setBalancePaise] = useState<number | null>(null);
   const [paying, setPaying] = useState(false);
@@ -134,7 +132,6 @@ export function ChooseLawyerScreen() {
         payMethod: method,
         expectedPricePaise: selected.pricePaise,
         clientRequestId: requestId.current,
-        openOfferConsent: consent,
         customerNotes: notes.trim() || undefined,
       });
       if (result.status === 'placed') {
@@ -252,20 +249,11 @@ export function ChooseLawyerScreen() {
                     onChangeText={setNotes}
                   />
 
-                  <SpringPressable
-                    onPress={() => !paying && setConsent((v) => !v)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: consent }}
-                    style={styles.consent}
-                  >
-                    <View style={[styles.box, consent && styles.boxOn]}>
-                      {consent ? <Icon name="check" size={16} color={LX.onGold} /> : null}
-                    </View>
-                    <Text style={styles.consentText}>
-                      If this lawyer does not take my order, offer it to other verified lawyers for up to 24 hours at the
-                      same price or less. Any difference comes back as LX coins. If nobody takes it, the order price is refunded in full.
-                    </Text>
-                  </SpringPressable>
+                  <Text style={styles.muted}>
+                    If this lawyer does not take your order, it opens to other verified lawyers for up to 24 hours. One
+                    who charges the same or less can take it, and any difference returns to your wallet. One who charges
+                    more has to ask you first. If nobody takes it, the order is cancelled and its price refunded.
+                  </Text>
 
                   <View style={styles.bill}>
                     <BillRow label="Order price" value={rupees(selected.pricePaise)} />
@@ -338,18 +326,6 @@ const styles = StyleSheet.create({
   bill: { gap: 8, padding: 16, borderRadius: LXShape.md, backgroundColor: LX.surface },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   feeNote: { ...LXType.bodySmall, color: LX.ink },
-  consent: { flexDirection: 'row', gap: 12, paddingVertical: 8, minHeight: 48 },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: LX.inkFaint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxOn: { backgroundColor: LX.gold, borderColor: LX.gold },
-  consentText: { ...LXType.bodySmall, color: LX.ink, flex: 1 },
   footer: { paddingHorizontal: 20, paddingVertical: 12, gap: 8, backgroundColor: LX.surface },
   error: { ...LXType.bodySmall, color: LX.danger },
 });

@@ -4,6 +4,7 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text
 
 import {
   cancelDocumentOrder,
+  chooseRefund,
   getDeliverables,
   getDocumentOrder,
   type Deliverable,
@@ -41,7 +42,7 @@ import { LX, LXShape, LXType } from '@theme';
 
 import { IncomingCallBanner } from './IncomingCallBanner';
 import { OrderProgress } from './OrderProgress';
-import { canCancel, canDownload, rupees, shortDateTime, statusText, titleFromSlug } from './orderText';
+import { canAskRevision, canCancel, canDownload, groupVersions, rupees, shortDateTime, statusText, titleFromSlug } from './orderText';
 import { furtherRevisionText, revisionOutcomeText, revisionsLeftText, revisionStatusText } from './roomText';
 
 type Panel = null | 'revision' | 'review' | 'report';
@@ -58,6 +59,7 @@ export function OrderDetailScreen() {
   const [notice, setNotice] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [working, setWorking] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
 
   const [panel, setPanel] = useState<Panel>(null);
   const [noteText, setNoteText] = useState('');
@@ -127,6 +129,15 @@ export function OrderDetailScreen() {
     setWorking(false);
   };
 
+  const refundTo = (method: PayMethod) =>
+    act(
+      () => chooseRefund(id, method),
+      ({ refund }) =>
+        refund.ok
+          ? method === 'coins' ? 'Refunded to your wallet.' : 'Your refund is on its way to your bank.'
+          : (refund.message ?? 'Your refund is being processed.'),
+    );
+
   const cancel = async (method: PayMethod) => {
     setWorking(true);
     setNotice('');
@@ -166,9 +177,9 @@ export function OrderDetailScreen() {
   };
 
   const askApprove = () =>
-    Alert.alert('Approve this document?', 'This marks the order complete. You can still download it afterwards.', [
+    Alert.alert('Accept this document?', 'This closes the order for good and releases your lawyer\'s payment. You can still open it afterwards.', [
       { text: 'Not yet', style: 'cancel' },
-      { text: 'Approve', onPress: () => void act(() => approveOrder(id), 'Document approved. Thank you!') },
+      { text: 'Accept', onPress: () => void act(() => approveOrder(id), 'Document accepted. Thank you!') },
     ]);
 
   const header = <AppHeader title="Order" showBack onBackPress={goBack} showProfile={false} />;
@@ -191,6 +202,8 @@ export function OrderDetailScreen() {
 
   const go = (pathname: string, params: Record<string, string>) =>
     router.push({ pathname, params } as unknown as Href);
+
+  const [latest, ...older] = groupVersions(files);
 
   const at = { id, ...(name ? { name } : {}) };
   const freeMinutes = Math.floor((room?.call.remainingSeconds ?? 0) / 60);
@@ -251,12 +264,52 @@ export function OrderDetailScreen() {
           ) : null}
         </View>
 
-        {files.length > 0 ? (
+        {order.refundChoice ? (
+          <View style={styles.card}>
+            <Text style={styles.section}>Where should your refund go?</Text>
+            <Text style={styles.body}>
+              No lawyer could take your order. You get {rupees(order.refundChoice.amountPaise)} back. If you do not choose
+              by {shortDateTime(order.refundChoice.until)}, it goes to your wallet.
+            </Text>
+            <PrimaryButton label="Wallet (instant)" onPress={() => void refundTo('coins')} disabled={working} />
+            <SecondaryButton label="Bank (5-7 days)" onPress={() => void refundTo('razorpay')} disabled={working} />
+          </View>
+        ) : null}
+
+        {(order.offerRequests ?? []).map((r) => (
+          <View key={r.id} style={styles.card}>
+            <Text style={styles.section}>{r.lawyer.name || 'A verified lawyer'}</Text>
+            <Text style={styles.body}>
+              {rupees(r.lawyer.pricePaise)} lawyer wants to take your order. Pay {rupees(r.extraPaise)} extra to assign it
+              to them.
+            </Text>
+            <PrimaryButton
+              label={`See and pay ${rupees(r.extraPaise)}`}
+              onPress={() => go('/orders/[id]/offers/[requestId]', { id, requestId: r.id })}
+            />
+          </View>
+        ))}
+
+        {latest ? (
           <View style={styles.card}>
             <Text style={styles.section}>Your document</Text>
-            {files.map((f) => (
-              <PrimaryButton key={f.id} variant={room?.actions.approve ? 'tonal' : 'filled'} label={`Download ${f.fileName}`} onPress={() => void download(f.id)} />
+            <Text style={styles.muted}>Version {latest.version}</Text>
+            {latest.files.map((f) => (
+              <PrimaryButton key={f.id} variant={room?.actions.approve ? 'tonal' : 'filled'} label={`Open ${f.fileName}`} onPress={() => void download(f.id)} />
             ))}
+            {older.length > 0 ? (
+              <SecondaryButton label={showOlder ? 'Hide older versions' : 'Older versions'} onPress={() => setShowOlder(!showOlder)} />
+            ) : null}
+            {showOlder
+              ? older.map((v) => (
+                  <View key={v.version} style={styles.revision}>
+                    <Text style={styles.muted}>Version {v.version}</Text>
+                    {v.files.map((f) => (
+                      <SecondaryButton key={f.id} label={`Open ${f.fileName}`} onPress={() => void download(f.id)} />
+                    ))}
+                  </View>
+                ))
+              : null}
           </View>
         ) : null}
 
@@ -272,13 +325,18 @@ export function OrderDetailScreen() {
         {room && (room.actions.approve || room.actions.requestRevision || room.actions.requestReview) ? (
           <View style={styles.card}>
             <Text style={styles.section}>Review your document</Text>
+            {order.autoAcceptAt ? (
+              <Text style={styles.body}>
+                If we do not hear from you by {shortDateTime(order.autoAcceptAt)}, it counts as accepted.
+              </Text>
+            ) : null}
             {room.actions.requestRevision ? (
               <Text style={styles.muted}>
                 {revisionsLeftText(room.freeRevisionsLeft ?? room.maxRevisions - room.revisionsUsed, room.maxRevisions)}
               </Text>
             ) : null}
             {room.actions.approve ? (
-              <PrimaryButton label="Approve document" onPress={askApprove} disabled={working} />
+              <PrimaryButton label="Accept document" onPress={askApprove} disabled={working} />
             ) : null}
             {room.actions.requestRevision ? (
               <SecondaryButton
@@ -298,13 +356,13 @@ export function OrderDetailScreen() {
             {panel === 'revision' ? (
               <NotePanel
                 label="What should be corrected?"
-                optional
                 value={noteText}
                 onChange={setNoteText}
                 submitLabel="Send revision request"
                 working={working}
+                disabled={!canAskRevision(noteText)}
                 onSubmit={() =>
-                  void act(() => requestRevision(id, noteText.trim() || undefined), (r) =>
+                  void act(() => requestRevision(id, noteText.trim()), (r) =>
                     r.awaitingLawyerChoice
                       ? 'Sent. Your lawyer will do it free or send you a price.'
                       : 'Revision requested.',
@@ -366,6 +424,7 @@ export function OrderDetailScreen() {
           <Row label="Order price" value={rupees(order.pricePaise)} />
           {platformFeePaise > 0 ? <Row label="Platform fee" value={rupees(platformFeePaise)} /> : null}
           <Row label="Paid with" value={order.payMethod === 'coins' ? 'LX coins' : 'UPI / Card'} />
+          {order.offerExtraPaise ? <Row label="Extra paid for this lawyer" value={rupees(order.offerExtraPaise)} /> : null}
           {order.offerCreditPaise ? <Row label="Returned to your coins" value={rupees(order.offerCreditPaise)} /> : null}
           {order.refund.amountPaise ? (
             <Row

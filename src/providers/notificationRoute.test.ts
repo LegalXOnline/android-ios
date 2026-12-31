@@ -14,6 +14,15 @@ test('a push opens the part of the order it is about', () => {
   assert.equal(routeFor({ url: `/consultation/${id}` })?.pathname, '/consultation/[id]');
 });
 
+test('a lawyer asking for more opens the page to pay them', () => {
+  const requestId = '22222222-2222-4222-8222-222222222222';
+  const data = { orderId: id, screen: 'offer_request', requestId };
+  const page = { pathname: '/orders/[id]/offers/[requestId]', params: { id, requestId } };
+  assert.deepEqual(routeFor(data), page);
+  assert.deepEqual(inboxRouteFor({ link: `/orders/${id}/offers/${requestId}`, data }), page);
+  assert.equal(routeFor({ ...data, requestId: '../x' })?.pathname, '/orders/[id]');
+});
+
 test('a payload cannot name a screen of its own', () => {
   assert.equal(routeFor({ url: '/billing/buy-coins' }), null);
   assert.equal(routeFor({ url: 'https://example.com' }), null);

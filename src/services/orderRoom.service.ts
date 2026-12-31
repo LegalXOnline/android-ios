@@ -311,10 +311,10 @@ export function approveOrder(orderId: string): Promise<{ order: { id: string; st
 }
 
 /** `awaitingLawyerChoice`: the free ones are used, and the lawyer now does it free or names a price. */
-export function requestRevision(orderId: string, note?: string) {
+export function requestRevision(orderId: string, note: string) {
   return api<{ awaitingLawyerChoice?: boolean }>(`/api/orders/${encodeURIComponent(orderId)}/request-revision`, {
     method: 'POST',
-    body: note ? { note } : {},
+    body: { note },
   });
 }
 

@@ -48,6 +48,10 @@ export interface DocumentOrder {
   acceptDeadline: string | null;
   openOfferConsent: boolean;
   openOffer: { expiresAt: string } | null;
+  /** Nobody took it: a card payment waits this long for the client to say where it goes. */
+  refundChoice?: { until: string; amountPaise: number } | null;
+  /** When silence becomes acceptance. */
+  autoAcceptAt?: string | null;
   createdAt: string;
   /** Absent from a server that charges no platform fee. */
   receipt_summary?: { platform_fee_paise: number; total_charged_paise: number };
@@ -63,6 +67,10 @@ export interface DocumentOrderDetail extends DocumentOrder {
   counterpartyName: string | null;
   paidPaise?: number | null;
   offerCreditPaise?: number;
+  /** Paid on top, for a lawyer who charges more. */
+  offerExtraPaise?: number;
+  /** Lawyers asking for the difference, while one can still be paid. */
+  offerRequests?: OfferRequest[];
   declineReason?: string | null;
   /** What cancelling now gives back, while it can be cancelled. */
   refundPreview?: RefundPreview | null;
@@ -74,6 +82,18 @@ export interface DocumentOrderDetail extends DocumentOrder {
   };
 }
 
+/** A lawyer who charges more than was paid, asking for the difference. */
+export interface OfferRequest {
+  id: string;
+  state: 'open' | 'paid' | 'taken' | 'over';
+  extraPaise: number;
+  createdAt: string;
+  /** Why it can no longer be paid; shown as it is. */
+  message: string | null;
+  returnedPaise: number | null;
+  lawyer: ServiceLawyer;
+}
+
 export interface TimelineEntry {
   status: DocStatus;
   note: string | null;
@@ -82,6 +102,7 @@ export interface TimelineEntry {
 
 export interface Deliverable {
   id: string;
+  version: number;
   fileName: string;
   mimeType: string;
   sizeBytes: number;
@@ -108,7 +129,6 @@ export interface PlaceOrderInput {
   expectedPricePaise: number;
   /** Reused on a retry, so a lost reply cannot charge twice. */
   clientRequestId: string;
-  openOfferConsent: boolean;
   customerNotes?: string;
 }
 
@@ -132,7 +152,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       payMethod: input.payMethod,
       expectedPricePaise: input.expectedPricePaise,
       clientRequestId: input.clientRequestId,
-      open_offer_consent: input.openOfferConsent,
+      // Every order may pass to another lawyer; the screen says so before payment.
+      open_offer_consent: true,
       ...(input.customerNotes ? { customerNotes: input.customerNotes } : {}),
     },
   });
@@ -184,6 +205,23 @@ export async function getDeliverables(id: string): Promise<Deliverable[]> {
 export function cancelDocumentOrder(id: string, refundMethod: PayMethod) {
   return api<{ refund: { ok: boolean; message?: string } }>(
     `/api/orders/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST', body: { refundMethod } },
+  );
+}
+
+/** One lawyer's request for the difference. It can be read after it has closed. */
+export async function getOfferRequest(id: string, requestId: string) {
+  const data = await api<{ order: DocumentOrder; serviceTitle: string; request: OfferRequest }>(
+    `/api/orders/${encodeURIComponent(id)}/offer-requests/${encodeURIComponent(requestId)}`,
+  );
+  const { lawyer } = data.request;
+  return { ...data, request: { ...data.request, lawyer: { ...lawyer, photoUrl: apiAssetUrl(lawyer.photoUrl) } } };
+}
+
+/** Where the card payment of an order nobody took goes. Only the first answer counts. */
+export function chooseRefund(id: string, refundMethod: PayMethod) {
+  return api<{ refund: { ok: boolean; message?: string } }>(
+    `/api/orders/${encodeURIComponent(id)}/refund-choice`,
     { method: 'POST', body: { refundMethod } },
   );
 }

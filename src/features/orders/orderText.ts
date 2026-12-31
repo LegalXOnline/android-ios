@@ -23,7 +23,7 @@ export function statusText(status: string, openOffer: boolean): { label: string;
   switch (status) {
     case 'new':
       return openOffer
-        ? { label: 'Finding a lawyer', tone: 'warning', hint: 'Your lawyer did not take it. Other verified lawyers can now accept it.' }
+        ? { label: 'Finding a lawyer', tone: 'warning', hint: 'Your lawyer did not take it, so it is open to other verified lawyers. If one charges more, we ask you first. If nobody takes it, you are refunded.' }
         : { label: 'Waiting for lawyer', tone: 'warning', hint: 'The lawyer has not accepted it yet. You can still cancel.' };
     case 'accepted':
       return { label: 'Accepted', tone: 'info', hint: 'Your lawyer has taken up the order.' };
@@ -47,7 +47,20 @@ export function statusText(status: string, openOffer: boolean): { label: string;
 /** Only before a lawyer accepts. The server enforces the same rule. */
 export const canCancel = (status: string): boolean => status === 'new';
 
-export const canDownload = (status: string): boolean => status === 'delivered' || status === 'completed';
+/** Once delivered, and still while a revision is being worked on. */
+export const canDownload = (status: string): boolean =>
+  ['in_progress', 'awaiting_client', 'delivered', 'completed'].includes(status);
+
+/** Newest version first, each with its files. */
+export function groupVersions<T extends { version: number }>(files: readonly T[]): { version: number; files: T[] }[] {
+  const byVersion = new Map<number, T[]>();
+  for (const f of files) byVersion.set(f.version, [...(byVersion.get(f.version) ?? []), f]);
+  return [...byVersion].map(([version, list]) => ({ version, files: list })).sort((a, b) => b.version - a.version);
+}
+
+/** The least a client writes when asking for a change. The server checks it too. */
+export const MIN_REVISION_NOTE = 5;
+export const canAskRevision = (note: string): boolean => note.trim().length >= MIN_REVISION_NOTE;
 
 export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });

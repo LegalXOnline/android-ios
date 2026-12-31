@@ -22,6 +22,10 @@ const ORDER_SCREENS: Record<string, string> = {
 export function routeFor(data: Record<string, unknown> | null | undefined): NotificationRoute | null {
   const orderId = data?.orderId;
   if (typeof orderId === 'string' && UUID.test(orderId) && typeof data?.screen === 'string') {
+    const { requestId } = data;
+    if (data.screen === 'offer_request' && typeof requestId === 'string' && UUID.test(requestId)) {
+      return { pathname: '/orders/[id]/offers/[requestId]', params: { id: orderId, requestId } };
+    }
     return { pathname: ORDER_SCREENS[data.screen] ?? '/orders/[id]', params: { id: orderId } };
   }
 

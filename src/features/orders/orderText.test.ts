@@ -11,6 +11,9 @@ import {
   tagText,
   titleFromSlug,
   withLawyerPrice,
+  canAskRevision,
+  canDownload,
+  groupVersions,
 } from './orderText.ts';
 
 test('money is shown from paise without losing any', () => {
@@ -63,4 +66,20 @@ test('a cancelled order is not shown part way along the path', () => {
   assert.equal(orderStep('awaiting_client'), 2);
   assert.equal(orderStep('completed'), 4);
   assert.equal(orderStep('refunded'), null);
+});
+
+test('files stay available through a revision, newest version first', () => {
+  assert.deepEqual(
+    ['new', 'accepted', 'in_progress', 'awaiting_client', 'delivered', 'completed', 'cancelled'].map(canDownload),
+    [false, false, true, true, true, true, false],
+  );
+  const f = (id: string, version: number) => ({ id, version });
+  assert.deepEqual(
+    groupVersions([f('a', 1), f('c', 3), f('b', 2), f('d', 3)]).map((v) => [v.version, v.files.map((x) => x.id)]),
+    [[3, ['c', 'd']], [2, ['b']], [1, ['a']]],
+  );
+});
+
+test('a revision needs a note', () => {
+  assert.deepEqual(['', '     ', 'fix', 'fixes'].map(canAskRevision), [false, false, false, true]);
 });
