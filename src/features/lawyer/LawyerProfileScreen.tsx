@@ -19,8 +19,10 @@ import {
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
+import { affordableMinutes } from '@features/consultation/consultationRules';
 import { getLawyerBySlug, toDetailRow, type LawyerDetailRow } from '@services/lawyers.service';
-import { getWalletBalance, toCoins } from '@services/profile.service';
+import { getPlatformFees } from '@services/config.service';
+import { getWalletBalance, toCoins, type WalletSummary } from '@services/profile.service';
 import { getSavedLawyers, saveLawyer, unsaveLawyer } from '@services/account.service';
 import { initiateConsultation, type ConsultationType } from '@services/consultations.service';
 
@@ -65,7 +67,9 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
 
   const [mode, setMode] = useState<ConsultationType>(initialMode ?? 'chat');
   const [starting, setStarting] = useState(false);
-  const [coins, setCoins] = useState<number | null>(null);
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [platformFeePaise, setPlatformFeePaise] = useState(0);
+  const coins = wallet ? toCoins(wallet.spendablePaise) : null;
   const [startError, setStartError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -77,7 +81,12 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
     let cancelled = false;
     getWalletBalance()
       .then((w) => {
-        if (!cancelled) setCoins(toCoins(w.spendablePaise));
+        if (!cancelled) setWallet(w);
+      })
+      .catch(() => undefined);
+    getPlatformFees()
+      .then((f) => {
+        if (!cancelled) setPlatformFeePaise(f.consultation);
       })
       .catch(() => undefined);
     return () => {
@@ -170,12 +179,19 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
 
   // What the balance actually buys at this advocate's rate. The server holds
   // credit on the same arithmetic, so the two agree.
-  const affordableMinutes =
-    coins !== null && currentPrice > 0 ? Math.floor(coins / currentPrice) : null;
+  const minutes =
+    wallet !== null && currentPrice > 0
+      ? affordableMinutes({
+          creditPaise: wallet.freeCreditPaise,
+          walletPaise: wallet.walletPaise,
+          feePerMinute: currentPrice,
+          platformFeePaise,
+        })
+      : null;
 
   // The server bills a whole minute the moment a call connects, so anything
   // under one minute's rate cannot start at all.
-  const shortOfCoins = coins !== null && currentPrice > 0 && coins < currentPrice;
+  const shortOfCoins = minutes === 0;
 
   /**
    * Starting a consultation is not a checkout.
@@ -285,8 +301,8 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
             <Text style={styles.balanceNote}>
               {shortOfCoins
                 ? `Not enough for a minute at ₹${currentPrice}`
-                : affordableMinutes !== null
-                  ? `About ${affordableMinutes} min at this rate`
+                : minutes !== null
+                  ? `About ${minutes} min at this rate`
                   : '1 coin = ₹1, charged by the minute'}
             </Text>
           </Pressable>
@@ -380,6 +396,9 @@ export function LawyerProfileScreen({ lawyerId, initialMode, topic }: LawyerProf
           <View style={styles.actionText}>
             <Text style={styles.actionLabel}>{MODE_LABELS[mode]}</Text>
             <Text style={styles.actionPrice}>₹{currentPrice}/min</Text>
+            {platformFeePaise > 0 ? (
+              <Text style={styles.actionLabel}>+ ₹{platformFeePaise / 100} platform fee when your own coins are used</Text>
+            ) : null}
           </View>
 
           <Pressable

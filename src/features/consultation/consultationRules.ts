@@ -14,10 +14,30 @@ export function billedSeconds(elapsed: number, heldMinutes: number | null | unde
   return heldMinutes ? Math.min(elapsed, heldMinutes * 60) : elapsed;
 }
 
-/** Mirrors the server's clientChargeRupees(): by the second, one minute at least. */
+/** A new minute is billed only once this much of it has passed. */
+const BILLING_GRACE_SECONDS = 10;
+
+/** Mirrors the server's clientChargeRupees(): whole minutes, one at least. The platform fee is separate. */
 export function chargeRupees(seconds: number, feePerMinute: number): number {
   if (!(seconds > 0) || !(feePerMinute > 0)) return 0;
-  return Math.max(Math.ceil((seconds / 60) * feePerMinute), feePerMinute);
+  return Math.max(1, Math.ceil((seconds - BILLING_GRACE_SECONDS) / 60)) * feePerMinute;
+}
+
+/**
+ * How many minutes a balance buys. Welcome credit alone carries no platform
+ * fee; as soon as the client's own coins are needed, the fee comes out of them.
+ */
+export function affordableMinutes(c: {
+  creditPaise: number;
+  walletPaise: number;
+  feePerMinute: number;
+  platformFeePaise: number;
+}): number {
+  const minute = c.feePerMinute * 100;
+  if (!(minute > 0)) return 0;
+  const onCredit = Math.floor(c.creditPaise / minute);
+  const withCoins = Math.floor((c.creditPaise + c.walletPaise - c.platformFeePaise) / minute);
+  return Math.max(onCredit, withCoins, 0);
 }
 
 /**

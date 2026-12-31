@@ -139,12 +139,14 @@ export function OrderDetailScreen() {
     setWorking(false);
   };
 
+  const platformFeePaise = order?.receipt_summary?.platform_fee_paise ?? 0;
+
   const askCancel = () => {
     if (!order) return;
     const keep = { text: 'Keep order', style: 'cancel' as const };
     Alert.alert(
       'Cancel this order?',
-      `You get a full refund of ${rupees(order.paidPaise ?? order.pricePaise)}.`,
+      `You get ${rupees(order.paidPaise ?? order.pricePaise)} back.${platformFeePaise > 0 ? ` The ${rupees(platformFeePaise)} platform fee is not refunded.` : ''}`,
       order.payMethod === 'razorpay'
         ? [
             keep,
@@ -337,6 +339,7 @@ export function OrderDetailScreen() {
         <View style={styles.card}>
           <Row label="Lawyer" value={order.counterpartyName ?? 'Not assigned yet'} />
           <Row label="Order price" value={rupees(order.pricePaise)} />
+          {platformFeePaise > 0 ? <Row label="Platform fee" value={rupees(platformFeePaise)} /> : null}
           <Row label="Paid with" value={order.payMethod === 'coins' ? 'LX coins' : 'UPI / Card'} />
           {order.offerCreditPaise ? <Row label="Returned to your coins" value={rupees(order.offerCreditPaise)} /> : null}
           {order.refund.amountPaise ? (

@@ -201,8 +201,8 @@ export function BuyLxCoinsScreen({
           </Animated.View>
 
           <Text style={styles.fine}>
-            Coins never expire. The ₹100 welcome credit is separate, works on consultations only and
-            is not refundable.
+            Coins never expire. The ₹100 welcome credit is separate, is used before your coins,
+            and is not refundable.
           </Text>
         </ScrollView>
 

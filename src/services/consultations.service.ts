@@ -176,6 +176,8 @@ export interface ChatState {
   exhausted: boolean;
   /** Whole minutes paid for so far. Nothing past them is billed. */
   heldMinutes?: number | null;
+  /** The platform fee so far. Absent from a server that charges none. */
+  platform_fee_paise?: number;
   /** While exhausted: how long the room stays open for a top-up. */
   graceSecondsRemaining?: number | null;
 }
