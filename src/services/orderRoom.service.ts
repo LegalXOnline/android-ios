@@ -14,7 +14,7 @@ import type { UploadFile } from './upload';
  */
 
 export type RoomRole = 'client' | 'lawyer' | 'admin';
-export type RevisionStatus = 'open' | 'replied' | 'in_review' | 'resolved';
+export type RevisionStatus = 'extra_requested' | 'open' | 'replied' | 'in_review' | 'resolved';
 export type AddonStatus = 'quoted' | 'paid' | 'declined' | 'cancelled';
 export type PayMethod = 'coins' | 'razorpay';
 
@@ -64,6 +64,10 @@ export interface RoomState {
   openAddons: number;
   revisionsUsed: number;
   maxRevisions: number;
+  /** Absent from a server that stops at the free ones. */
+  freeRevisionsLeft?: number;
+  /** One asked for past the free ones, until the lawyer and client have settled it. */
+  furtherRevision?: { id: string; note: string | null; maxPaise: number; quote: Addon | null } | null;
   revisions: Revision[];
   actions: RoomActions;
 }
@@ -213,6 +217,11 @@ export function endCall(
 
 export interface Addon {
   id: string;
+  /** 'revision' is the price of a revision past the free ones. */
+  kind?: 'addon' | 'revision';
+  title?: string | null;
+  turnaroundDays?: number | null;
+  declineReason?: string | null;
   amountPaise: number;
   note: string | null;
   status: AddonStatus;
@@ -287,10 +296,11 @@ export async function payAddon(
   }
 }
 
-export function declineAddon(orderId: string, addonId: string): Promise<{ addon: Addon }> {
+/** The reason is required, and the lawyer reads it. */
+export function declineAddon(orderId: string, addonId: string, reason: string): Promise<{ addon: Addon }> {
   return api<{ addon: Addon }>(
     `/api/orders/${encodeURIComponent(orderId)}/addons/${encodeURIComponent(addonId)}/decline`,
-    { method: 'POST', body: {} },
+    { method: 'POST', body: { reason } },
   );
 }
 
@@ -300,8 +310,9 @@ export function approveOrder(orderId: string): Promise<{ order: { id: string; st
   return api(`/api/orders/${encodeURIComponent(orderId)}/approve`, { method: 'POST', body: {} });
 }
 
+/** `awaitingLawyerChoice`: the free ones are used, and the lawyer now does it free or names a price. */
 export function requestRevision(orderId: string, note?: string) {
-  return api(`/api/orders/${encodeURIComponent(orderId)}/request-revision`, {
+  return api<{ awaitingLawyerChoice?: boolean }>(`/api/orders/${encodeURIComponent(orderId)}/request-revision`, {
     method: 'POST',
     body: note ? { note } : {},
   });

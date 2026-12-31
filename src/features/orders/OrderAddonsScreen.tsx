@@ -11,6 +11,7 @@ import {
 } from '@services/orderRoom.service';
 import {
   AppHeader,
+  AppTextInput,
   Badge,
   ErrorState,
   LoadingIndicator,
@@ -22,7 +23,7 @@ import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
 import { rupees, shortDateTime } from './orderText';
-import { addonStatusText, canPayAddon } from './roomText';
+import { addonStatusText, canDecline, canPayAddon, MIN_DECLINE_REASON } from './roomText';
 
 // Add-ons whose card checkout was opened. A closed checkout may still have been
 // paid, so coins are not offered for these: that could charge twice. Paying by
@@ -40,6 +41,8 @@ export function OrderAddonsScreen() {
   const [notice, setNotice] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -69,9 +72,9 @@ export function OrderAddonsScreen() {
     try {
       if (method === 'razorpay') cardOpened.add(addon.id);
       const res = await payAddon(id, addon.id, method, addon.amountPaise, title || 'LegalX order');
-      if (res.status === 'paid') setNotice('Add-on paid. Your lawyer has been notified.');
+      if (res.status === 'paid') setNotice('Accepted and paid. Your lawyer has been told.');
       else if (res.status === 'returned') {
-        setNotice('This add-on was no longer open, so your payment was returned as LX coins.');
+        setNotice('This request was no longer open, so your payment is in your LegalX wallet.');
       } else if (res.status === 'pending') setNotice(res.message);
       else if (res.status === 'failed') setNotice(res.reason);
       else setNotice('Payment closed. If you did pay, this updates in a few minutes. Pull down to refresh.');
@@ -87,7 +90,7 @@ export function OrderAddonsScreen() {
   };
 
   const askPay = (addon: Addon) => {
-    Alert.alert(`Pay ${rupees(addon.amountPaise)}?`, addon.note ?? 'Extra work quoted by your lawyer.', [
+    Alert.alert(`Accept and pay ${rupees(addon.amountPaise)}?`, addon.title ?? addon.note ?? 'Extra work asked for by your lawyer.', [
       { text: 'Cancel', style: 'cancel' },
       ...(cardOpened.has(addon.id) ? [] : [{ text: 'LX coins', onPress: () => void pay(addon, 'coins') }]),
       { text: 'UPI / card', onPress: () => void pay(addon, 'razorpay') },
@@ -98,8 +101,9 @@ export function OrderAddonsScreen() {
     setBusyId(addon.id);
     setNotice('');
     try {
-      await declineAddon(id, addon.id);
-      setNotice('Add-on declined.');
+      await declineAddon(id, addon.id, reason.trim());
+      setDecliningId(null);
+      setNotice('Declined. Your lawyer has your reason, and your order goes on as before.');
     } catch (e) {
       setNotice((e as Error).message);
     }
@@ -107,14 +111,13 @@ export function OrderAddonsScreen() {
     setBusyId(null);
   };
 
+  /** Each starts empty, so one request's reason is never sent for another. */
   const askDecline = (addon: Addon) => {
-    Alert.alert('Decline this add-on?', 'Your lawyer will be told you do not want this extra work.', [
-      { text: 'Keep', style: 'cancel' },
-      { text: 'Decline', style: 'destructive', onPress: () => void decline(addon) },
-    ]);
+    setDecliningId(decliningId === addon.id ? null : addon.id);
+    setReason('');
   };
 
-  const header = <AppHeader title="Add-ons" showBack onBackPress={goBack} showProfile={false} />;
+  const header = <AppHeader title="Extra work" showBack onBackPress={goBack} showProfile={false} />;
 
   if (!addons) {
     return (
@@ -141,7 +144,7 @@ export function OrderAddonsScreen() {
 
         {addons.length === 0 ? (
           <Text style={styles.empty}>
-            Your lawyer has not quoted any extra work. Anything they add will appear here for you to approve.
+            No payment requests. If your order needs extra work, your lawyer sends the price here for you to accept or decline.
           </Text>
         ) : (
           addons.map((a) => {
@@ -152,17 +155,24 @@ export function OrderAddonsScreen() {
                   <Text style={styles.amount}>{rupees(a.amountPaise)}</Text>
                   <Badge label={state.label} variant={state.tone} />
                 </View>
+                {a.title ? <Text style={styles.title}>{a.title}</Text> : null}
                 {a.note ? <Text style={styles.body}>{a.note}</Text> : null}
-                <Text style={styles.muted}>Quoted {shortDateTime(a.createdAt)}</Text>
+                {a.turnaroundDays ? (
+                  <Text style={styles.muted}>
+                    Takes {a.turnaroundDays} {a.turnaroundDays === 1 ? 'day' : 'days'}
+                  </Text>
+                ) : null}
+                <Text style={styles.muted}>Sent {shortDateTime(a.createdAt)}</Text>
+                {a.declineReason ? <Text style={styles.body}>Your reason: {a.declineReason}</Text> : null}
 
                 {a.returnedPaise ? (
-                  <Text style={styles.muted}>{rupees(a.returnedPaise)} returned to your LX coins.</Text>
+                  <Text style={styles.muted}>{rupees(a.returnedPaise)} returned to your wallet.</Text>
                 ) : null}
 
                 {canPayAddon(a.status) ? (
                     <View style={styles.actions}>
                       <PrimaryButton
-                        label="Pay"
+                        label="Accept"
                         onPress={() => askPay(a)}
                         loading={busyId === a.id}
                         disabled={busyId !== null}
@@ -173,6 +183,24 @@ export function OrderAddonsScreen() {
                         disabled={busyId !== null}
                       />
                     </View>
+                ) : null}
+
+                {canPayAddon(a.status) && decliningId === a.id ? (
+                  <View style={styles.panel}>
+                    <AppTextInput
+                      label="Why are you declining?"
+                      value={reason}
+                      onChangeText={setReason}
+                      supporting={`At least ${MIN_DECLINE_REASON} characters. Your lawyer will see this.`}
+                      maxLength={500}
+                      multiline
+                    />
+                    <SecondaryButton
+                      label="Send and decline"
+                      onPress={() => void decline(a)}
+                      disabled={busyId !== null || !canDecline(reason)}
+                    />
+                  </View>
                 ) : null}
               </View>
             );
@@ -193,8 +221,10 @@ const styles = StyleSheet.create({
   card: { backgroundColor: LX.surface, borderRadius: LXShape.md, padding: 16, gap: 8 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   amount: { ...LXType.headlineSmall, color: LX.ink },
+  title: { ...LXType.titleSmall, color: LX.ink },
   body: { ...LXType.bodyMedium, color: LX.ink },
   muted: { ...LXType.bodySmall, color: LX.inkMuted },
+  panel: { gap: 10, marginTop: 4 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   notice: { ...LXType.bodyMedium, color: LX.ink },
   empty: { ...LXType.bodyMedium, color: LX.inkMuted, textAlign: 'center', paddingVertical: 30, paddingHorizontal: 20 },

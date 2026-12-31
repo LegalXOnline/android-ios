@@ -160,6 +160,8 @@ export interface ChatMessage {
 export interface ChatState {
   conversationId: string;
   messages: ChatMessage[];
+  /** Whether there are older ones than these. */
+  hasMore?: boolean;
   /** The caller's own account id, so a row can be placed left or right. */
   selfId: string;
   status: string;
@@ -182,8 +184,10 @@ export interface ChatState {
   graceSecondsRemaining?: number | null;
 }
 
-export function getMessages(consultationId: string): Promise<ChatState> {
-  return api<ChatState>(`/api/consultations/${consultationId}/messages`);
+/** The newest messages, or with `before` (a message id) the page older than it. */
+export function getMessages(consultationId: string, before?: string): Promise<ChatState> {
+  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+  return api<ChatState>(`/api/consultations/${consultationId}/messages${query}`);
 }
 
 export function sendMessage(

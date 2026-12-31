@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { AuthGate } from '@providers/AuthGate';
 import { Providers } from '@providers/index';
+import { UpdateGate } from '@providers/UpdateGate';
 import { LX } from '@theme';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -24,6 +25,7 @@ export default function RootLayout() {
       {/* Dark icons: the bar is transparent under edge-to-edge, so what shows
           behind it is the screen's own warm background. */}
       <StatusBar style="dark" />
+      <UpdateGate>
       <AuthGate>
       <Stack
         screenOptions={{
@@ -60,6 +62,7 @@ export default function RootLayout() {
         <Stack.Screen name="+not-found" />
       </Stack>
       </AuthGate>
+      </UpdateGate>
     </Providers>
   );
 }

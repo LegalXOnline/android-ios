@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  attachmentConsultationId,
   affordableMinutes,
+  attachmentConsultationId,
   billedSeconds,
   chargeRupees,
   isConsultationOver,
+  mergeTranscript,
   needsTopUp,
   nextRenewMs,
   topUpMessage,
+  withOlder,
 } from './consultationRules.ts';
 
 test('the platform fee comes out of the coins, never out of welcome credit alone', () => {
@@ -91,4 +93,17 @@ test('the call checks its balance as the money ends, not up to 30 seconds later'
   assert.equal(nextRenewMs(null), 30_000);
   // Lands before a low-balance window begins rather than sailing past it.
   assert.equal(nextRenewMs(130), 10_000);
+});
+
+test('older pages stay while the newest page keeps being read', () => {
+  const m = (n: number) => ({ id: `m${n}`, created_at: `2026-12-31T10:00:0${n}+00:00` });
+  const ids = (l: { id: string }[]) => l.map((x) => x.id).join();
+  const first = mergeTranscript([], [m(4), m(5)]);
+  assert.deepEqual([ids(first.messages), first.restarted], ['m4,m5', true]);
+  const all = withOlder(first.messages, [m(2), m(3)]);
+  assert.equal(ids(all), 'm2,m3,m4,m5');
+  const next = mergeTranscript(all, [m(5), m(6)]);
+  assert.deepEqual([ids(next.messages), next.restarted], ['m2,m3,m4,m5,m6', false]);
+  assert.equal(mergeTranscript(all, [m(5)]).messages, all, 'nothing new, nothing redrawn');
+  assert.deepEqual(mergeTranscript(all, [m(8), m(9)]), { messages: [m(8), m(9)], restarted: true }, 'no gap is hidden');
 });

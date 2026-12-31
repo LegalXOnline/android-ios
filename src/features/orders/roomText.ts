@@ -2,6 +2,10 @@
 
 import type { Tone } from './orderText';
 
+/** The least a client has to write when declining. The server checks it too. */
+export const MIN_DECLINE_REASON = 10;
+export const canDecline = (reason: string): boolean => reason.trim().length >= MIN_DECLINE_REASON;
+
 export function mmss(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const m = Math.floor(s / 60);
@@ -43,7 +47,7 @@ export const canPayAddon = (status: string): boolean => status === 'quoted';
 export function addonStatusText(status: string): { label: string; tone: Tone } {
   switch (status) {
     case 'quoted':
-      return { label: 'Awaiting payment', tone: 'warning' };
+      return { label: 'Waiting for your answer', tone: 'warning' };
     case 'paid':
       return { label: 'Paid', tone: 'success' };
     case 'declined':
@@ -57,6 +61,7 @@ export function addonStatusText(status: string): { label: string; tone: Tone } {
 
 export function revisionStatusText(status: string): { label: string; tone: Tone } {
   switch (status) {
+    case 'extra_requested':
     case 'open':
       return { label: 'Awaiting lawyer', tone: 'warning' };
     case 'replied':
@@ -83,9 +88,25 @@ export function revisionOutcomeText(outcome: string | null | undefined): string 
       return 'An admin ordered a refund.';
     case 'superseded':
       return 'Replaced by a newer request.';
+    case 'refused':
+      return 'Your lawyer did not take up this revision.';
     case 'closed':
       return 'Closed.';
     default:
       return null;
   }
+}
+
+/** What asking for a change will do now. */
+export function revisionsLeftText(left: number, max: number): string {
+  return left > 0
+    ? `${left} of ${max} free revisions left.`
+    : `You have used your ${max} free revisions. For another, your lawyer can do it free or send you a price, up to your order price.`;
+}
+
+/** Where a further revision stands, while it is being settled. */
+export function furtherRevisionText(quoteStatus: string | undefined): string {
+  if (quoteStatus === 'quoted') return 'Your lawyer has sent a price for this revision. Work starts once you accept and pay.';
+  if (quoteStatus === 'declined') return 'You declined the price. Your lawyer can still do it free, or refuse it.';
+  return 'Your lawyer will either do it free or send you a price.';
 }

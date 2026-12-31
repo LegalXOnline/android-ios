@@ -35,13 +35,14 @@ import {
   StarRating,
   type ListRowProps,
 } from '@shared/components';
+import { refundSplitLine } from '@features/profile/walletText';
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
 import { IncomingCallBanner } from './IncomingCallBanner';
 import { OrderProgress } from './OrderProgress';
 import { canCancel, canDownload, rupees, shortDateTime, statusText, titleFromSlug } from './orderText';
-import { revisionOutcomeText, revisionStatusText } from './roomText';
+import { furtherRevisionText, revisionOutcomeText, revisionsLeftText, revisionStatusText } from './roomText';
 
 type Panel = null | 'revision' | 'review' | 'report';
 
@@ -110,12 +111,12 @@ export function OrderDetailScreen() {
   };
 
   /** Runs a room action, then reloads so the buttons reflect the new state. */
-  const act = async (fn: () => Promise<unknown>, done: string) => {
+  const act = async <T,>(fn: () => Promise<T>, done: string | ((result: T) => string)) => {
     setWorking(true);
     setNotice('');
     try {
-      await fn();
-      setNotice(done);
+      const result = await fn();
+      setNotice(typeof done === 'string' ? done : done(result));
       togglePanel(null);
     } catch (e) {
       setNotice((e as Error).message);
@@ -144,17 +145,24 @@ export function OrderDetailScreen() {
   const askCancel = () => {
     if (!order) return;
     const keep = { text: 'Keep order', style: 'cancel' as const };
-    Alert.alert(
-      'Cancel this order?',
-      `You get ${rupees(order.paidPaise ?? order.pricePaise)} back.${platformFeePaise > 0 ? ` The ${rupees(platformFeePaise)} platform fee is not refunded.` : ''}`,
-      order.payMethod === 'razorpay'
-        ? [
-            keep,
-            { text: 'Refund to LX coins', onPress: () => void cancel('coins') },
-            { text: 'Refund to UPI / card', onPress: () => void cancel('razorpay') },
-          ]
-        : [keep, { text: 'Cancel order', style: 'destructive', onPress: () => void cancel('coins') }],
-    );
+    const preview = order.refundPreview;
+    const fee = platformFeePaise > 0 ? ` The ${rupees(platformFeePaise)} platform fee is not refunded.` : '';
+    const back = rupees(preview?.amountPaise ?? order.paidPaise ?? order.pricePaise);
+    // Only money that came straight from a bank or card can go back there.
+    const byCard = preview ? preview.canChooseBank : order.payMethod === 'razorpay';
+    if (byCard) {
+      Alert.alert('Cancel this order?', `You get ${back} back.${fee} Where should it go?`, [
+        keep,
+        { text: 'Wallet (instant)', onPress: () => void cancel('coins') },
+        { text: 'Bank (5-7 days)', onPress: () => void cancel('razorpay') },
+      ]);
+      return;
+    }
+    const split = preview ? refundSplitLine(preview) : null;
+    Alert.alert('Cancel this order?', `${back} goes back to your wallet.${split ? ` ${split}` : ''}${fee}`, [
+      keep,
+      { text: 'Cancel order', style: 'destructive', onPress: () => void cancel('coins') },
+    ]);
   };
 
   const askApprove = () =>
@@ -208,7 +216,7 @@ export function OrderDetailScreen() {
       icon: 'wallet',
       tone: 'amber',
       title: 'Extra work',
-      subtitle: room?.openAddons ? `${room.openAddons} waiting for your answer` : 'Quotes and payments beyond the order',
+      subtitle: room?.openAddons || room?.furtherRevision?.quote?.status === 'quoted' ? 'Waiting for your answer' : 'Payment requests beyond the order',
       onPress: () => go('/orders/[id]/addons', { id, title }),
     },
   ];
@@ -266,7 +274,7 @@ export function OrderDetailScreen() {
             <Text style={styles.section}>Review your document</Text>
             {room.actions.requestRevision ? (
               <Text style={styles.muted}>
-                {room.maxRevisions - room.revisionsUsed} of {room.maxRevisions} revisions left.
+                {revisionsLeftText(room.freeRevisionsLeft ?? room.maxRevisions - room.revisionsUsed, room.maxRevisions)}
               </Text>
             ) : null}
             {room.actions.approve ? (
@@ -296,7 +304,11 @@ export function OrderDetailScreen() {
                 submitLabel="Send revision request"
                 working={working}
                 onSubmit={() =>
-                  void act(() => requestRevision(id, noteText.trim() || undefined), 'Revision requested.')
+                  void act(() => requestRevision(id, noteText.trim() || undefined), (r) =>
+                    r.awaitingLawyerChoice
+                      ? 'Sent. Your lawyer will do it free or send you a price.'
+                      : 'Revision requested.',
+                  )
                 }
               />
             ) : null}
@@ -311,6 +323,19 @@ export function OrderDetailScreen() {
                 onSubmit={() =>
                   void act(() => requestReview(id, noteText.trim() || undefined), 'Sent to an admin for review.')
                 }
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {room?.furtherRevision ? (
+          <View style={styles.card}>
+            <Text style={styles.section}>Further revision</Text>
+            <Text style={styles.body}>{furtherRevisionText(room.furtherRevision.quote?.status)}</Text>
+            {room.furtherRevision.quote?.status === 'quoted' ? (
+              <PrimaryButton
+                label={`See the ${rupees(room.furtherRevision.quote.amountPaise)} request`}
+                onPress={() => go('/orders/[id]/addons', { id, title })}
               />
             ) : null}
           </View>
@@ -344,7 +369,7 @@ export function OrderDetailScreen() {
           {order.offerCreditPaise ? <Row label="Returned to your coins" value={rupees(order.offerCreditPaise)} /> : null}
           {order.refund.amountPaise ? (
             <Row
-              label={order.refund.method === 'razorpay' ? 'Refunded to UPI / card' : 'Refunded to coins'}
+              label={order.refund.method === 'razorpay' ? 'Refunded to your bank' : 'Refunded to your wallet'}
               value={rupees(order.refund.amountPaise + (order.refund.bonusPaise ?? 0))}
             />
           ) : null}

@@ -92,3 +92,28 @@ export function nextRenewMs(secondsRemaining: number | null): number {
   if (secondsRemaining > LOW_SECONDS) return Math.min(RENEW_MS, (secondsRemaining - LOW_SECONDS) * 1000);
   return Math.min(RENEW_LOW_MS, (secondsRemaining + 1) * 1000);
 }
+
+/**
+ * The transcript on screen with a newly read page added: each message once, oldest
+ * first. Older pages already loaded stay, except when the new page touches none of
+ * them. Then a stretch between was missed, and only the page is known to be whole.
+ */
+export function mergeTranscript<T extends { id: string; created_at: string }>(
+  have: T[],
+  page: T[],
+): { messages: T[]; restarted: boolean } {
+  const seen = new Set(have.map((m) => m.id));
+  if (have.length === 0 || (page.length > 0 && !page.some((m) => seen.has(m.id)))) {
+    return { messages: page, restarted: true };
+  }
+  return { messages: withOlder(have, page), restarted: false };
+}
+
+/** Messages from either list, each once, in the server's order. */
+export function withOlder<T extends { id: string; created_at: string }>(have: T[], more: T[]): T[] {
+  const seen = new Set(have.map((m) => m.id));
+  const added = more.filter((m) => !seen.has(m.id));
+  if (added.length === 0) return have;
+  const key = (m: T) => `${m.created_at} ${m.id}`;
+  return [...have, ...added].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+}

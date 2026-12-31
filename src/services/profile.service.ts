@@ -1,13 +1,14 @@
 
+import type { WalletBuckets } from '@features/profile/walletText';
+
 import { api } from './api';
 import { uploadMultipart } from './upload';
 
 /**
  * Wallet balance.
  *
- * Two balances, kept apart the way the backend keeps them: free_credit is a
- * promotional grant and wallet is money the client actually paid. Spendable is
- * the sum, and the only figure worth showing on a card.
+ * One total to show and spend, kept by the backend in three buckets: purchased,
+ * welcome and bonus. The two kinds of credit expire; purchased coins do not.
  */
 export interface WalletTransaction {
   id: string;
@@ -24,6 +25,8 @@ export interface WalletSummary {
   freeCreditPaise: number;
   walletPaise: number;
   spendablePaise: number;
+  /** Absent from a server that does not keep them apart yet. */
+  buckets?: WalletBuckets;
   /** Newest first, up to 50. The server has always sent these. */
   transactions: WalletTransaction[];
   testMode?: boolean;

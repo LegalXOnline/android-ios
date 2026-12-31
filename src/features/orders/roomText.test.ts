@@ -3,11 +3,14 @@ import { test } from 'node:test';
 
 import {
   addonStatusText,
+  canDecline,
   canPayAddon,
+  furtherRevisionText,
   mergeBySeq,
   mmss,
   revisionOutcomeText,
   revisionStatusText,
+  revisionsLeftText,
   secondsLeft,
   shouldRenewToken,
 } from './roomText.ts';
@@ -57,4 +60,18 @@ test('a revision outcome reads in plain words, or nothing when unknown', () => {
   assert.equal(revisionOutcomeText('refund'), 'An admin ordered a refund.');
   assert.equal(revisionOutcomeText(null), null);
   assert.equal(revisionOutcomeText('something-else'), null);
+});
+
+test('declining takes a real reason', () => {
+  assert.equal(canDecline('   too dear '), false);
+  assert.equal(canDecline('Not needed now'), true);
+});
+
+test('a further revision: what is left, and where it stands', () => {
+  assert.equal(revisionsLeftText(1, 2), '1 of 2 free revisions left.');
+  assert.match(revisionsLeftText(0, 2), /used your 2 free revisions/);
+  assert.match(furtherRevisionText(undefined), /free or send you a price/);
+  assert.match(furtherRevisionText('quoted'), /accept and pay/);
+  assert.match(furtherRevisionText('declined'), /declined the price/);
+  assert.equal(revisionStatusText('extra_requested').label, 'Awaiting lawyer');
 });

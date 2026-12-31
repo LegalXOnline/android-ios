@@ -32,8 +32,10 @@ import {
   billedSeconds,
   chargeRupees,
   isConsultationOver,
+  mergeTranscript,
   needsTopUp,
   topUpMessage,
+  withOlder,
 } from './consultationRules';
 import { RateLawyerCard } from './RateLawyerCard';
 
@@ -71,9 +73,12 @@ export function ChatRoomScreen({
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const goBack = useGoBack('/(tabs)/talk-to-lawyer');
-  const listRef = useRef<FlatList<ChatMessage>>(null);
+  /** What the poll compares with, so it can tell a fresh start from an addition. */
+  const transcript = useRef<ChatMessage[]>([]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [selfId, setSelfId] = useState('');
   const [status, setStatus] = useState('');
   const [startedAt, setStartedAt] = useState<string | null>(null);
@@ -106,6 +111,11 @@ export function ChatRoomScreen({
   // it takes the composer and the top-up away.
   const ended = isConsultationOver({ status, endedAt });
 
+  const show = useCallback((next: ChatMessage[]) => {
+    transcript.current = next;
+    setMessages(next);
+  }, []);
+
   // Polled rather than pushed: the transcript is the row, and a poll that
   // misses once recovers on the next tick. A dropped socket does not.
   useEffect(() => {
@@ -115,7 +125,9 @@ export function ChatRoomScreen({
       try {
         const state = await getMessages(consultationId);
         if (cancelled) return;
-        setMessages(state.messages);
+        const merged = mergeTranscript(transcript.current, state.messages);
+        show(merged.messages);
+        if (merged.restarted) setHasMore(state.hasMore ?? false);
         setSelfId(state.selfId);
         setStatus(state.status);
         setStartedAt(state.startedAt);
@@ -144,7 +156,22 @@ export function ChatRoomScreen({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [consultationId]);
+  }, [consultationId, show]);
+
+  const loadOlder = async () => {
+    const oldest = transcript.current[0]?.id;
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await getMessages(consultationId, oldest);
+      show(withOlder(transcript.current, page.messages));
+      setHasMore(page.hasMore ?? false);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   // The clock runs off the server's started_at, never a local start time, so
   // both sides of the call show the same number.
@@ -185,14 +212,14 @@ export function ChatRoomScreen({
     setSending(true);
     try {
       const { message } = await sendMessage(consultationId, { content });
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      show(withOlder(transcript.current, [message]));
     } catch (err) {
       setDraft(content);
       setError((err as Error).message);
     } finally {
       setSending(false);
     }
-  }, [draft, sending, ended, consultationId]);
+  }, [draft, sending, ended, consultationId, show]);
 
   /**
    * Sends a document into the conversation.
@@ -225,13 +252,13 @@ export function ChatRoomScreen({
         attachmentName: up.name,
         attachmentSize: up.size,
       });
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      show(withOlder(transcript.current, [message]));
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setAttaching(false);
     }
-  }, [attaching, sending, ended, consultationId]);
+  }, [attaching, sending, ended, consultationId, show]);
 
   const openAttachment = useCallback(
     async (message: ChatMessage) => {
@@ -318,16 +345,31 @@ export function ChatRoomScreen({
         </View>
       ) : (
         <View style={[styles.flex, { paddingBottom: keyboard }]}>
-          <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={(m) => m.id}
-            contentContainerStyle={styles.list}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-            ListEmptyComponent={
+          {messages.length === 0 ? (
+            <View style={styles.flex}>
               <Text style={styles.empty}>
                 No messages yet. Describe your situation and the advocate will reply here.
               </Text>
+            </View>
+          ) : null}
+          {/* Inverted, so it opens on the newest message and stays put when older ones load. */}
+          <FlatList
+            inverted
+            style={messages.length === 0 ? styles.hidden : undefined}
+            data={[...messages].reverse()}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            ListFooterComponent={
+              hasMore ? (
+                <Pressable
+                  onPress={() => void loadOlder()}
+                  disabled={loadingOlder}
+                  accessibilityRole="button"
+                  style={styles.older}
+                >
+                  <Text style={styles.olderText}>{loadingOlder ? 'Loading…' : 'Load older messages'}</Text>
+                </Pressable>
+              ) : null
             }
             renderItem={({ item }) => {
               const mine = item.sender_id === selfId;
@@ -436,6 +478,9 @@ const styles = StyleSheet.create({
   lowBalanceText: { flex: 1, ...LXType.bodySmall, color: M3.onWarningContainer },
   lowBalanceCta: { ...LXType.label, color: M3.onWarningContainer },
   flex: { flex: 1 },
+  hidden: { display: 'none' },
+  older: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16 },
+  olderText: { ...LXType.label, color: LX.goldText },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   bar: {
