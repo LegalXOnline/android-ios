@@ -17,6 +17,8 @@ import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 import { entering } from '@/theme/motion';
 
+import { bucketLine } from './walletText';
+
 import {
   getWalletBalance,
   toCoins,
@@ -74,12 +76,9 @@ export function LxCoinsScreen() {
           {/* A failed read is not a balance of zero. */}
           {error ? <Text style={styles.sub}>{error}</Text> : null}
 
-          {wallet && wallet.freeCreditPaise > 0 && (
-            <Text style={styles.breakdown}>
-              {toCoins(wallet.freeCreditPaise)} welcome credit · {toCoins(wallet.walletPaise)}{' '}
-              purchased
-            </Text>
-          )}
+          {wallet?.buckets && wallet.spendablePaise > 0 ? (
+            <Text style={styles.breakdown}>{bucketLine(wallet.buckets)}</Text>
+          ) : null}
 
           <PrimaryButton
             label="Buy LX Coins"
@@ -91,9 +90,10 @@ export function LxCoinsScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About LX Coins</Text>
-          <Point text="Every account starts with ₹100 of welcome credit. It is a promotion, not money, so it cannot be refunded or withdrawn." />
-          <Point text="Coins you buy never expire and are refundable while unspent." />
-          <Point text="A consultation is charged by the minute at the advocate's rate, from the welcome credit first. Documents and add-ons use the welcome credit first too." />
+          <Point text="Welcome credit (₹100) lasts 3 months from the day you signed up. Bonus credit from LegalX lasts 30 days." />
+          <Point text="Coins you buy never expire." />
+          <Point text="Whatever you pay for, welcome credit is used first, then bonus credit, then the coins you bought." />
+          <Point text="Coins can be spent on any LegalX service. They cannot be withdrawn to a bank or card." />
         </View>
 
         <View style={styles.section}>
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   label: { ...LXType.bodySmall, color: LX.onGoldSofter, marginTop: 4 },
   amount: { ...LXType.headlineSmall, color: LX.onGoldSofter },
   sub: { ...LXType.bodySmall, color: LX.onGoldSofter, textAlign: 'center' },
-  breakdown: { ...LXType.bodySmall, color: LX.onGoldSofter },
+  breakdown: { ...LXType.bodySmall, color: LX.onGoldSofter, textAlign: 'center' },
   buy: { alignSelf: 'stretch', marginTop: 12 },
 
   section: { gap: 12 },

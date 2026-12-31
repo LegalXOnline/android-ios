@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { customTopUp } from '@features/profile/walletText';
 import {
   AppHeader,
+  AppTextInput,
   Badge,
   ErrorState,
   SafeScreenWrapper,
@@ -17,6 +19,9 @@ import { getCoinPacks, topUpWallet, type CoinPack } from '@services/payment.serv
 import { getWalletBalance, toCoins } from '@services/profile.service';
 
 import { StickyBottomCTA } from './components/StickyBottomCTA';
+
+/** Selected in place of a pack: an amount typed by hand, with no bonus. */
+const CUSTOM = 'custom';
 
 export function BuyLxCoinsScreen({
   extendConsultationId,
@@ -32,6 +37,7 @@ export function BuyLxCoinsScreen({
   const [packs, setPacks] = useState<CoinPack[]>([]);
   const [testMode, setTestMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
   const [coins, setCoins] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -65,16 +71,19 @@ export function BuyLxCoinsScreen({
   }, [attempt]);
 
   const selected = packs.find((p) => p.id === selectedId) ?? null;
+  const own = customTopUp(typed);
+  const ownRupees = selectedId === CUSTOM && 'rupees' in own ? own.rupees : null;
+  const payRupees = selected?.priceRupees ?? ownRupees;
 
   const buy = useCallback(async () => {
-    if (!selected || paying) return;
+    if (payRupees === null || paying) return;
 
     setPaying(true);
     setNotice(null);
     try {
       const outcome = await topUpWallet(
-        selected.priceRupees * 100,
-        selected.id,
+        payRupees * 100,
+        selected?.id,
         extendConsultationId
           ? { consultationId: extendConsultationId, toMinutes: extendToMinutes ?? 120 }
           : undefined,
@@ -102,7 +111,7 @@ export function BuyLxCoinsScreen({
     } finally {
       setPaying(false);
     }
-  }, [selected, paying, extendConsultationId, extendToMinutes, goBack]);
+  }, [selected, payRupees, paying, extendConsultationId, extendToMinutes, goBack]);
 
   if (loading) {
     return (
@@ -186,7 +195,8 @@ export function BuyLxCoinsScreen({
                     {pack.bonusCoins > 0 && (
                       <Badge label={`+${pack.bonusCoins} bonus`} variant="success" />
                     )}
-                    {pack.popular && <Badge label="Most popular" variant="tonal" />}
+                    {pack.popular && <Badge label="Popular" variant="tonal" />}
+                    {pack.bestValue && <Badge label="Best Value" variant="tonal" />}
                   </View>
 
                   <View style={styles.packBottom}>
@@ -200,9 +210,25 @@ export function BuyLxCoinsScreen({
             })}
           </Animated.View>
 
+          <View style={[styles.pack, selectedId === CUSTOM && styles.packOn]}>
+            <AppTextInput
+              label="Or enter an amount (₹)"
+              value={typed}
+              onChangeText={(t) => {
+                setTyped(t);
+                setSelectedId(CUSTOM);
+              }}
+              onFocus={() => setSelectedId(CUSTOM)}
+              keyboardType="number-pad"
+              maxLength={6}
+              supporting="₹100 to ₹1,00,000. The bonus comes with packs only."
+              error={selectedId === CUSTOM && typed && 'error' in own ? own.error : undefined}
+            />
+          </View>
+
           <Text style={styles.fine}>
-            Coins never expire. The ₹100 welcome credit is separate, is used before your coins,
-            and is not refundable.
+            Coins you buy never expire, and can be spent on any LegalX service. They cannot be
+            withdrawn to a bank or card. A pack&apos;s bonus is added once, when you buy it.
           </Text>
         </ScrollView>
 
@@ -210,12 +236,12 @@ export function BuyLxCoinsScreen({
           label={
             paying
               ? 'Opening checkout…'
-              : selected
-                ? `Pay ₹${selected.priceRupees.toLocaleString('en-IN')} for ${selected.totalCoins} coins`
+              : payRupees !== null
+                ? `Pay ₹${payRupees.toLocaleString('en-IN')} for ${(selected?.totalCoins ?? payRupees).toLocaleString('en-IN')} coins`
                 : 'Choose a pack'
           }
           onPress={() => void buy()}
-          disabled={paying || !selected}
+          disabled={paying || payRupees === null}
           testID="buy-coins-cta-button"
         />
       </View>

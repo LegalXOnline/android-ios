@@ -243,7 +243,7 @@ export function OrderChatScreen() {
             ListFooterComponent={
               hasMore ? (
                 <Pressable onPress={() => void loadEarlier()} accessibilityRole="button" style={styles.earlier}>
-                  <Text style={styles.earlierText}>Load earlier messages</Text>
+                  <Text style={styles.earlierText}>Load older messages</Text>
                 </Pressable>
               ) : null
             }

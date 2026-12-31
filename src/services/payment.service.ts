@@ -24,6 +24,7 @@ export interface CoinPack {
   bonusCoins: number;
   totalCoins: number;
   popular: boolean;
+  bestValue?: boolean;
 }
 
 export async function getCoinPacks(): Promise<{ packs: CoinPack[]; testMode: boolean }> {

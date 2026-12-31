@@ -1,3 +1,5 @@
+import type { RefundPreview } from '@features/profile/walletText';
+
 import { api, apiAssetUrl } from './api';
 import { openCheckout } from './payment.service';
 
@@ -62,6 +64,8 @@ export interface DocumentOrderDetail extends DocumentOrder {
   paidPaise?: number | null;
   offerCreditPaise?: number;
   declineReason?: string | null;
+  /** What cancelling now gives back, while it can be cancelled. */
+  refundPreview?: RefundPreview | null;
   refund: {
     method: string | null;
     amountPaise: number | null;

@@ -16,6 +16,15 @@ warm cream (`#FDF9F2`) + gold (`#D4A91F`) palette, **light theme only**.
   what a consultation costs, whether credit covers it, who may read a document.
 - **Money is decided by the server.** The app displays the rate; it never
   computes a total. One LX coin = ₹1, billed per minute for time actually used.
+- **Wallet:** one total, with a line for its buckets (`walletText.ts`): purchased (never
+  expires), welcome (₹100, 3 months from signup), bonus (30 days). Spent welcome, bonus,
+  purchased. One-way: coins are never paid out to a bank or card.
+- **Refund = what was paid less the ₹7 fee**, no bonus. Paid from the wallet: back to the
+  same buckets, without asking. Paid by card: ask wallet (instant) or bank (5–7 days).
+- **Extra work:** accept (pay) or decline with a reason of 10+ characters. No counter-offer.
+  Two revisions are free; past them the lawyer does it free or quotes once.
+- **Old builds are stopped at launch** (`UpdateGate`, `GET /api/app/version`). Raise
+  `version` in `app.json` with every release; the server's minimum is compared with it.
 - **Clients never touch Supabase tables directly** — `supabase-js` is for auth
   only; all data goes through the backend API via `services/`.
 - **No `fetch` in screens.** Everything goes through `services/`, the only place
