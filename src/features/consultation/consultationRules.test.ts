@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import {
   attachmentConsultationId,
+  affordableMinutes,
   billedSeconds,
   chargeRupees,
   isConsultationOver,
@@ -11,17 +12,20 @@ import {
   topUpMessage,
 } from './consultationRules.ts';
 
-// ── BUG-017 ─────────────────────────────────────────────────────────────────
-
-test('90 seconds at ₹20 a minute is ₹30, not two whole minutes', () => {
-  assert.equal(chargeRupees(90, 20), 30);
+test('the platform fee comes out of the coins, never out of welcome credit alone', () => {
+  const at20 = { feePerMinute: 20, platformFeePaise: 700 };
+  assert.equal(affordableMinutes({ ...at20, creditPaise: 10_000, walletPaise: 0 }), 5);
+  assert.equal(affordableMinutes({ ...at20, creditPaise: 0, walletPaise: 2_600 }), 0);
+  assert.equal(affordableMinutes({ ...at20, creditPaise: 0, walletPaise: 2_700 }), 1);
+  assert.equal(affordableMinutes({ ...at20, creditPaise: 1_000, walletPaise: 3_700 }), 2);
 });
 
-test('the first minute is billed whole, and part-rupees round up', () => {
-  assert.equal(chargeRupees(9, 20), 20);
-  assert.equal(chargeRupees(60, 20), 20);
-  assert.equal(chargeRupees(61, 20), 21);
-  assert.equal(chargeRupees(120, 20), 40);
+// ── Whole minutes, with ten seconds' grace ──────────────────────────────────
+
+test('a minute is billed once ten seconds of it have passed', () => {
+  for (const [seconds, minutes] of [[1, 1], [9, 1], [60, 1], [70, 1], [71, 2], [130, 2], [131, 3]] as const) {
+    assert.equal(chargeRupees(seconds, 20), minutes * 20, `${seconds} seconds`);
+  }
 });
 
 test('nothing is owed before the clock starts or without a rate', () => {

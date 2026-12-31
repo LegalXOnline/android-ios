@@ -9,6 +9,14 @@ export function rupees(paise: number | null | undefined): string {
   })}`;
 }
 
+/** What an order costs in all. The note is null where no platform fee is charged. */
+export function orderCost(pricePaise: number, platformFeePaise: number): { totalPaise: number; feeNote: string | null } {
+  return {
+    totalPaise: pricePaise + platformFeePaise,
+    feeNote: platformFeePaise > 0 ? `Platform fee ${rupees(platformFeePaise)} is non-refundable, even if the order is cancelled` : null,
+  };
+}
+
 export type Tone = 'info' | 'warning' | 'success' | 'danger';
 
 export function statusText(status: string, openOffer: boolean): { label: string; tone: Tone; hint: string } {

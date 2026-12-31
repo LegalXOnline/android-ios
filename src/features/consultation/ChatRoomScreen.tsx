@@ -84,6 +84,8 @@ export function ChatRoomScreen({
   const [heldMinutes, setHeldMinutes] = useState<number | null>(null);
   /** When the server closes the room for good, on this phone's clock. */
   const [graceEndsAt, setGraceEndsAt] = useState<number | null>(null);
+  /** What the server adds to the time so far: nothing while welcome credit covers it. */
+  const [platformFeePaise, setPlatformFeePaise] = useState(0);
   /** The server's own bill, once it has settled. */
   const [chargedPaise, setChargedPaise] = useState<number | null>(null);
 
@@ -122,6 +124,7 @@ export function ChatRoomScreen({
         setExhausted(state.exhausted);
         setSecondsRemaining(state.secondsRemaining);
         setHeldMinutes(state.heldMinutes ?? null);
+        setPlatformFeePaise(state.platform_fee_paise ?? 0);
         setGraceEndsAt(
           state.exhausted && typeof state.graceSecondsRemaining === 'number'
             ? Date.now() + state.graceSecondsRemaining * 1000
@@ -171,7 +174,7 @@ export function ChatRoomScreen({
     chargedPaise !== null
       ? chargedPaise / 100
       : startedAt && feePerMinute && elapsed > 0
-        ? chargeRupees(elapsed, feePerMinute)
+        ? chargeRupees(elapsed, feePerMinute) + platformFeePaise / 100
         : null;
 
   const send = useCallback(async () => {

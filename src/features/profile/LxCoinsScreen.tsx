@@ -93,7 +93,7 @@ export function LxCoinsScreen() {
           <Text style={styles.sectionTitle}>About LX Coins</Text>
           <Point text="Every account starts with ₹100 of welcome credit. It is a promotion, not money, so it cannot be refunded or withdrawn." />
           <Point text="Coins you buy never expire and are refundable while unspent." />
-          <Point text="A consultation is charged by the minute at the advocate's rate, from the welcome credit first. Documents use only coins you bought." />
+          <Point text="A consultation is charged by the minute at the advocate's rate, from the welcome credit first. Documents and add-ons use the welcome credit first too." />
         </View>
 
         <View style={styles.section}>

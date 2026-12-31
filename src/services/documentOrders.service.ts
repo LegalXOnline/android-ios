@@ -47,6 +47,8 @@ export interface DocumentOrder {
   openOfferConsent: boolean;
   openOffer: { expiresAt: string } | null;
   createdAt: string;
+  /** Absent from a server that charges no platform fee. */
+  receipt_summary?: { platform_fee_paise: number; total_charged_paise: number };
 }
 
 export interface DocumentOrderDetail extends DocumentOrder {

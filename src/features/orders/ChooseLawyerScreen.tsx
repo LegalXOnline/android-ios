@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 
 import { useAuth } from '@providers/AuthProvider';
 import { ApiError } from '@services/api';
+import { getPlatformFees } from '@services/config.service';
 import {
   getServiceLawyers,
   placeOrder,
@@ -30,7 +31,7 @@ import {
 import { useGoBack } from '@shared/hooks/useGoBack';
 import { LX, LXShape, LXType } from '@theme';
 
-import { newRequestId, rupees, titleFromSlug } from './orderText';
+import { newRequestId, orderCost, rupees, titleFromSlug } from './orderText';
 
 const SORTS: { id: LawyerSort; label: string }[] = [
   { id: 'price', label: 'Price' },
@@ -53,6 +54,7 @@ export function ChooseLawyerScreen() {
   const [title, setTitle] = useState(titleFromSlug(slug ?? ''));
   const [sort, setSort] = useState<LawyerSort>('price');
   const [lawyers, setLawyers] = useState<ServiceLawyer[] | null>(null);
+  const [platformFeePaise, setPlatformFeePaise] = useState(0);
   const [govtDuty, setGovtDuty] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -72,9 +74,11 @@ export function ChooseLawyerScreen() {
   useEffect(() => {
     if (!slug) return;
     let stale = false;
-    getServiceLawyers(slug, sort)
-      .then((data) => {
+    // Without the platform fee the total is not known, so nothing can be paid.
+    Promise.all([getServiceLawyers(slug, sort), getPlatformFees()])
+      .then(([data, fees]) => {
         if (stale) return;
+        setPlatformFeePaise(fees.order);
         setLawyers(data.lawyers);
         setGovtDuty(data.govtDuty);
         setLoadError('');
@@ -92,16 +96,17 @@ export function ChooseLawyerScreen() {
 
   const loadBalance = useCallback(() => {
     if (!user) return;
-    // Purchased coins only: the free grant cannot pay for a document.
+    // Welcome credit pays for documents too, and is spent first.
     getWalletBalance()
-      .then((w) => setBalancePaise(w.walletPaise))
+      .then((w) => setBalancePaise(w.spendablePaise))
       .catch(() => setBalancePaise(null));
   }, [user]);
 
   useEffect(loadBalance, [loadBalance]);
 
   const selected = lawyers?.find((l) => l.slug === selectedId) ?? null;
-  const short = method === 'coins' && selected != null && balancePaise != null && balancePaise < selected.pricePaise;
+  const cost = orderCost(selected?.pricePaise ?? 0, platformFeePaise);
+  const short = method === 'coins' && selected != null && balancePaise != null && balancePaise < cost.totalPaise;
 
   /** A different lawyer or method is a different order, so it needs its own key. */
   const choose = (id: string, m: PayMethod) => {
@@ -235,7 +240,7 @@ export function ChooseLawyerScreen() {
                     <Chip label="UPI / Card" selected={method === 'razorpay'} onPress={() => choose(selected.slug, 'razorpay')} />
                   </View>
                   {method === 'coins' && balancePaise != null ? (
-                    <Text style={styles.muted}>Coin balance: {rupees(balancePaise)} (free coins cannot be used here)</Text>
+                    <Text style={styles.muted}>Coin balance: {rupees(balancePaise)}, welcome credit included</Text>
                   ) : null}
 
                   <AppTextInput
@@ -258,9 +263,16 @@ export function ChooseLawyerScreen() {
                     </View>
                     <Text style={styles.consentText}>
                       If this lawyer does not take my order, offer it to other verified lawyers for up to 24 hours at the
-                      same price or less. Any difference comes back as LX coins. If nobody takes it, I get a full refund.
+                      same price or less. Any difference comes back as LX coins. If nobody takes it, the order price is refunded in full.
                     </Text>
                   </SpringPressable>
+
+                  <View style={styles.bill}>
+                    <BillRow label="Order price" value={rupees(selected.pricePaise)} />
+                    {platformFeePaise > 0 ? <BillRow label="Platform fee" value={rupees(platformFeePaise)} /> : null}
+                    <BillRow label="Total" value={rupees(cost.totalPaise)} strong />
+                    {cost.feeNote ? <Text style={styles.feeNote}>{cost.feeNote}</Text> : null}
+                  </View>
                 </>
               ) : null}
             </>
@@ -278,7 +290,7 @@ export function ChooseLawyerScreen() {
               <SecondaryButton label="Add LX coins" onPress={() => router.push('/billing/buy-coins' as Href)} />
             ) : (
               <PrimaryButton
-                label={user ? `Pay ${rupees(selected.pricePaise)}` : 'Sign in to order'}
+                label={user ? `Pay ${rupees(cost.totalPaise)}` : 'Sign in to order'}
                 onPress={() => void pay()}
                 loading={paying}
                 disabled={paying}
@@ -291,6 +303,15 @@ export function ChooseLawyerScreen() {
         ) : null}
       </KeyboardAvoidingView>
     </SafeScreenWrapper>
+  );
+}
+
+function BillRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.billRow}>
+      <Text style={strong ? styles.name : styles.feeNote}>{label}</Text>
+      <Text style={strong ? styles.name : styles.feeNote}>{value}</Text>
+    </View>
   );
 }
 
@@ -314,6 +335,9 @@ const styles = StyleSheet.create({
   cardOn: { borderColor: LX.goldText, backgroundColor: LX.goldSofter },
   name: { ...LXType.titleSmall, color: LX.ink },
   price: { ...LXType.title, color: LX.ink },
+  bill: { gap: 8, padding: 16, borderRadius: LXShape.md, backgroundColor: LX.surface },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  feeNote: { ...LXType.bodySmall, color: LX.ink },
   consent: { flexDirection: 'row', gap: 12, paddingVertical: 8, minHeight: 48 },
   box: {
     width: 24,
